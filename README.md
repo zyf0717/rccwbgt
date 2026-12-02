@@ -31,7 +31,13 @@ int main(void)
 
 ## Python
 
-Install from this checkout with `python -m pip install .`.
+Install the published package. [PyPI](https://pypi.org/project/rccwbgt/)
+
+```sh
+python -m pip install rccwbgt
+```
+
+To install from a source checkout, run `python -m pip install .`.
 
 ```python
 from rccwbgt import Input, calculate, calculate_batch
@@ -80,11 +86,17 @@ a data frame with the weather columns and returns one result per row.
 
 ## JavaScript and TypeScript
 
-Install with `npm install rccwbgt` after the npm release. To build a tarball
-from source, put Node.js 22+ and Emscripten 4.0.20 on the path and run
-`npm pack` from `js/`.
+Install the published package. [npm](https://www.npmjs.com/package/rccwbgt)
+
+```sh
+npm install rccwbgt
+```
+
 The module works in Node.js and browsers through ESM. It embeds the WASM module
 and includes TypeScript declarations. [JavaScript example](js/README.md)
+
+To build a tarball from source, put Node.js 22+ and Emscripten 4.0.20 on the
+path and run `npm pack` from `js/`.
 
 ## SwiftPM
 

@@ -2,6 +2,7 @@
 #include <R.h>
 #include <Rinternals.h>
 #include <R_ext/Rdynload.h>
+#include <R_ext/Utils.h>
 #include <R_ext/Visibility.h>
 
 #include "rccwbgt.h"
@@ -33,6 +34,9 @@ static SEXP rccwbgt_rows(SEXP model_id, SEXP columns)
     double *globe = REAL(VECTOR_ELT(result, 3));
     double *wbgt = REAL(VECTOR_ELT(result, 4));
     for (R_xlen_t i = 0; i < count; ++i) {
+        if (i % 16384 == 0) {
+            R_CheckUserInterrupt();
+        }
         const rccwbgt_input_v1 input = {
             inputs[0][i], inputs[1][i], inputs[2][i], inputs[3][i],
             inputs[4][i], inputs[5][i], inputs[6][i], inputs[7][i]

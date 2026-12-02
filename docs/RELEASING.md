@@ -39,6 +39,30 @@ Once that check passes, select **Review deployments** in the workflow run and
 approve `pypi`. The workflow publishes the same artifacts to PyPI and attaches
 the Python and R packages to the GitHub release.
 
+## CRAN
+
+The `r-source` artifact contains the standalone source tarball built with
+current R-release on macOS. To build a candidate locally, put current
+R-release or R-patched on the path and run
+
+```sh
+python3 scripts/build_r.py build/cran
+```
+
+Run the following from the directory containing the candidate, with R-devel
+on the path. Submit the exact tarball that passed the check. A first
+submission normally reports a `New submission` NOTE. Review any other
+diagnostics and explain outstanding notes on the submission form.
+
+```sh
+R CMD check --as-cran rccwbgt_0.1.0.tar.gz
+```
+
+The maintainer uploads the source archive through the CRAN submission form
+and confirms the email from CRAN.
+[CRAN checklist](https://cran.r-project.org/web/packages/submission_checklist.html) ·
+[Submission form](https://CRAN.R-project.org/submit.html)
+
 ## R-universe
 
 The [registry](https://github.com/zyf0717/zyf0717.r-universe.dev/blob/main/packages.json)

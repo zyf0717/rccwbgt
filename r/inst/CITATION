@@ -1,0 +1,11 @@
+citation(auto = meta)
+
+bibentry(
+    bibtype = "TechReport",
+    title = "Assessment of Estimation Methods for the Wet-Bulb Globe Temperature",
+    author = person(family = "Range Commanders Council Meteorology Group"),
+    institution = "Range Commanders Council",
+    number = "WP-25-001",
+    year = "2025",
+    url = "https://www.trmc.osd.mil/wiki/download/attachments/373186458/WP-25-001.pdf"
+)

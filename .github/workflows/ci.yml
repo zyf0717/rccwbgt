@@ -118,7 +118,8 @@ jobs:
           R CMD check --no-manual rccwbgt_*.tar.gz
           ! grep -Eq '^Status:.*(ERROR|WARNING)' rccwbgt.Rcheck/00check.log
       - uses: actions/upload-artifact@v7
-        if: runner.os == 'Linux'
+        # Build the release tarball with current R, as requested by CRAN.
+        if: runner.os == 'macOS'
         with:
           name: r-source
           path: build/r/*.tar.gz

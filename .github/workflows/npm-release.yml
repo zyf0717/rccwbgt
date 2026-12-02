@@ -1,0 +1,85 @@
+name: npm release
+
+on:
+  push:
+    tags: ['npm-v*']
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: Stage the tested tarball on npm. Select an annotated npm release tag.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release-tag:
+    name: Verify npm version and release ref
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check release metadata
+        env:
+          STAGE_REQUESTED: ${{ inputs.stage }}
+        run: |
+          node <<'JS'
+          const assert = require('node:assert/strict');
+          const {version} = require('./js/package.json');
+          const lock = require('./js/package-lock.json');
+          assert.match(version, /^\d+\.\d+\.\d+$/);
+          assert.equal(lock.version, version);
+          assert.equal(lock.packages[''].version, version);
+          if (process.env.GITHUB_REF_TYPE === 'tag') {
+            assert.equal(process.env.GITHUB_REF_NAME, `npm-v${version}`);
+          } else {
+            assert.notEqual(process.env.STAGE_REQUESTED, 'true', 'Select an npm release tag to stage a package');
+          }
+          JS
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            test "$(git cat-file -t "$GITHUB_REF")" = tag
+            git merge-base --is-ancestor HEAD refs/remotes/origin/main
+          fi
+
+  wasm:
+    needs: release-tag
+    uses: ./.github/workflows/wasm.yml
+
+  stage:
+    name: Stage the tested tarball on npm
+    if: inputs.stage && github.ref_type == 'tag' && github.repository == 'zyf0717/rccwbgt'
+    needs: wasm
+    runs-on: ubuntu-24.04
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/rccwbgt
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24.19.0'
+      - uses: actions/download-artifact@v8
+        with:
+          name: npm-package
+          path: npm-package
+      - name: Stage with Trusted Publishing and provenance
+        working-directory: npm-package
+        run: |
+          version="${GITHUB_REF_NAME#npm-v}"
+          tarball="rccwbgt-$version.tgz"
+          sha256sum --strict --check SHA256SUMS
+          tar -xOf "$tarball" package/package.json |
+            jq -e --arg version "$version" '
+              .name == "rccwbgt" and .version == $version and
+              .repository.url == "git+https://github.com/zyf0717/rccwbgt.git"'
+          npm stage publish "./$tarball" --registry https://registry.npmjs.org \
+            --access public --tag latest --provenance

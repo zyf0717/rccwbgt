@@ -80,8 +80,9 @@ a data frame with the weather columns and returns one result per row.
 
 ## JavaScript and TypeScript
 
-Build the npm tarball with Node.js 22+ and Emscripten 4.0.20 on the path.
-Run `npm pack` from `js/` and install the resulting tarball in your project.
+Install with `npm install rccwbgt` after the npm release. To build a tarball
+from source, put Node.js 22+ and Emscripten 4.0.20 on the path and run
+`npm pack` from `js/`.
 The module works in Node.js and browsers through ESM. It embeds the WASM module
 and includes TypeScript declarations. [JavaScript example](js/README.md)
 

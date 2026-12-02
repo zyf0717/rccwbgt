@@ -3,6 +3,10 @@
 `rccwbgt` estimates outdoor wet bulb globe temperature using RCCD167L, RCCD207, or RCC-NWS in a C kernel compiled to WebAssembly. It provides ESM exports for Node.js 22+ and
 modern browsers, and includes TypeScript declarations.
 
+```sh
+npm install rccwbgt
+```
+
 ```js
 import { createRCCWBGT } from 'rccwbgt';
 

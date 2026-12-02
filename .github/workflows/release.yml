@@ -25,7 +25,6 @@ jobs:
             test "$(git cat-file -t "$GITHUB_REF_NAME")" = tag
           fi
           python3 - <<'PY'
-          import json
           import os
           import re
           import tomllib
@@ -38,8 +37,7 @@ jobs:
               raise SystemExit(f"Expected the annotated release tag v{version}")
           cmake = re.search(r"^project\(rccwbgt VERSION (\S+)", Path("CMakeLists.txt").read_text(), re.M)
           r = re.search(r"^Version: (\S+)", Path("r/DESCRIPTION").read_text(), re.M)
-          npm = json.loads(Path("js/package.json").read_text())["version"]
-          if cmake is None or r is None or {version, cmake[1], r[1], npm} != {version}:
+          if cmake is None or r is None or {version, cmake[1], r[1]} != {version}:
               raise SystemExit("Release version differs across packages")
           PY
 

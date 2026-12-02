@@ -1,0 +1,22 @@
+[build-system]
+requires = ["scikit-build-core>=0.11"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "rccwbgt"
+version = "0.1.0"
+description = "RCCD167L outdoor wet bulb globe temperature from station observations"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+
+[project.urls]
+Source = "https://github.com/zyf0717/rccwbgt"
+
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+cmake.args = ["-DBUILD_TESTING=OFF"]
+install.components = ["python"]
+wheel.packages = ["python/rccwbgt"]
+wheel.py-api = "py3"

@@ -1,0 +1,13 @@
+Package: rccwbgt
+Title: Estimate Outdoor Wet Bulb Globe Temperature with RCCD167L
+Version: 0.1.0
+Authors@R: person("Yifei", "Zheng", email = "zyf0717@gmail.com", role = c("aut", "cre"))
+Description: Estimates outdoor wet bulb globe temperature and its component
+    temperatures from station observations using the Range Commanders Council
+    RCCD167L model, documented in white paper WP-25-001 (2025).
+License: Apache License (== 2.0)
+URL: https://github.com/zyf0717/rccwbgt
+BugReports: https://github.com/zyf0717/rccwbgt/issues
+Encoding: UTF-8
+NeedsCompilation: yes
+SystemRequirements: C11

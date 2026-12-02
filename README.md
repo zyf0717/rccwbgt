@@ -1,1 +1,84 @@
 # rccwbgt
+
+Estimate outdoor wet bulb globe temperature (WBGT) from station observations
+using RCCD167L. One C11 kernel serves C, Python, R, JavaScript via WebAssembly,
+and Swift. The result includes psychrometric wet bulb, natural wet bulb, and
+globe temperatures in °C.
+
+## Native C
+
+```sh
+cmake -S . -B build/native -DCMAKE_BUILD_TYPE=Release
+cmake --build build/native --config Release
+ctest --test-dir build/native -C Release --output-on-failure
+cmake --install build/native --config Release --prefix build/install
+```
+
+Include `rccwbgt.h` and link `rccwbgt::static` or `rccwbgt::shared` after
+`find_package(rccwbgt 0.1 CONFIG REQUIRED)`. The install also supplies
+`pkg-config` metadata. The [native consumer](tests/consumer/main.c) shows a
+complete calculation using `rccwbgt_calculate_v1`.
+
+## Python
+
+Install from this checkout with `python -m pip install .`.
+
+```python
+from rccwbgt import Input, calculate, calculate_batch
+
+weather = Input(
+    timestamp_utc_s=1710914400,
+    latitude_deg_north=12.9716,
+    longitude_deg_east=77.5946,
+    air_temperature_c=32.0,
+    relative_humidity_percent=40.0,
+    pressure_hpa=900.0,
+    wind_speed_m_s=2.0,
+    solar_w_m2=800.0,
+)
+result = calculate(weather)
+assert result.status == 0
+print(result.wbgt_c)  # 28.86390554314143
+results = calculate_batch([weather, weather])
+```
+
+## R
+
+```sh
+python scripts/build_r.py build/r
+R CMD INSTALL build/r/rccwbgt_0.1.0.tar.gz
+```
+
+```r
+library(rccwbgt)
+weather <- rccwbgt_input(1710914400, 12.9716, 77.5946, 32, 40, 900, 2, 800)
+result <- calculate(weather)
+stopifnot(result$status == 0L)
+result$wbgt_c
+```
+
+`rccwbgt_input()` accepts vectors and recycles scalars. `calculate()` accepts
+a data frame with the weather columns and returns one result per row.
+
+## JavaScript and TypeScript
+
+Build the npm tarball with Node.js 22+ and Emscripten 4.0.20 on the path.
+Run `npm pack` from `js/` and install the resulting tarball in your project.
+The module works in Node.js and browsers through ESM. It embeds the WASM module
+and includes TypeScript declarations. [JavaScript example](js/README.md)
+
+## SwiftPM
+
+Add this checkout via `.package(path: "/path/to/rccwbgt")` and add
+`.product(name: "CRCCWBGT", package: "rccwbgt")` to your target dependencies.
+Import `CRCCWBGT` to use the native structs and functions directly.
+[Swift example](tests/swift/Tests/ConsumerTests/ConsumerTests.swift)
+
+## Model and inputs
+
+Use UTC Unix seconds at the observation instant or averaging midpoint, station
+pressure, exposure-height wind, and global horizontal irradiance. The model
+reference documents units, status codes, the solar calculation, and the
+twilight behavior. [Model and ABI reference](docs/model.md)
+
+Licensed under Apache-2.0. [License](LICENSE) · [Citation](CITATION.cff)

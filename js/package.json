@@ -1,0 +1,28 @@
+{
+  "name": "rccwbgt",
+  "version": "0.1.0",
+  "description": "RCCD167L outdoor wet bulb globe temperature in WebAssembly",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zyf0717/rccwbgt.git",
+    "directory": "js"
+  },
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs"
+    }
+  },
+  "files": ["dist"],
+  "engines": {"node": ">=22"},
+  "scripts": {
+    "build": "node build.mjs",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "playwright": "1.65.1"
+  }
+}

@@ -1,0 +1,15 @@
+/build/
+/build-*/
+/dist/
+/*.Rcheck/
+/rccwbgt_*.tar.gz
+.build/
+/.venv/
+__pycache__/
+*.py[cod]
+/r/src/*.o
+/r/src/*.so
+/r/src/*.dylib
+/r/src/*.dll
+/js/dist/
+/js/node_modules/

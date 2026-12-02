@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "Cite this software and the RCC WP-25-001 report when using RCCD167L results."
+title: rccwbgt
+type: software
+version: 0.1.0
+license: Apache-2.0
+repository-code: https://github.com/zyf0717/rccwbgt
+authors:
+  - family-names: Zheng
+    given-names: Yifei
+    orcid: https://orcid.org/0009-0001-4858-2025
+preferred-citation:
+  type: report
+  title: Assessment of Estimation Methods for the Wet-bulb Globe Temperature
+  authors:
+    - name: Range Commanders Council Meteorology Group
+  year: 2025
+  number: WP-25-001
+  url: https://econet.climate.ncsu.edu/wp-content/uploads/2025/07/WP-25-001_FINAL.pdf

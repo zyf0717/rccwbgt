@@ -1,0 +1,44 @@
+name: JavaScript package
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Build and test the npm tarball
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Pack the npm module
+        run: |
+          mkdir -p build/npm-package
+          cat > build/emcc <<'SCRIPT'
+          #!/usr/bin/env bash
+          exec docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/src" -w /src \
+            emscripten/emsdk:4.0.20@sha256:460fff8f8ac87e11b16447fbd66538a686eafa0e4fb977aa0989ed19fe2079f7 emcc "$@"
+          SCRIPT
+          chmod +x build/emcc
+          cd js
+          npm ci
+          EMCC="$GITHUB_WORKSPACE/build/emcc" npm pack --pack-destination ../build/npm-package
+      - name: Test the installed module in Node and Chromium
+        run: |
+          npm --prefix js exec -- playwright install --with-deps chromium
+          npm install --ignore-scripts --no-audit --no-fund --prefix build/npm-consumer "$PWD"/build/npm-package/*.tgz
+          node js/tests/installed.mjs build/npm-consumer
+      - name: Record the tarball checksum
+        working-directory: build/npm-package
+        run: sha256sum -- *.tgz > SHA256SUMS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: npm-package
+          path: build/npm-package/
+          if-no-files-found: error

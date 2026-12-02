@@ -17,17 +17,20 @@ In [GitHub Environments](https://github.com/zyf0717/rccwbgt/settings/environment
 require a reviewer only for `pypi`. Leave self-review enabled if the maintainer
 who pushes the tag will approve the deployment. Trusted Publishing uses OIDC.
 
-## Release a version
+## Release a new version
 
 To test the release build on all platforms, run **Release** manually from the
 Actions tab. Manual runs build and test the distributions.
 
-After CI passes on the release commit, push the annotated tag matching the
-package version.
+Set the same version in the native, Python, R, and npm package metadata and
+run `python3 scripts/check_versions.py`. After merging and passing CI,
+push the single annotated release tag from `main`. SwiftPM uses this tag
+as its package version.
 
 ```sh
-git tag -a v0.1.0 -m "rccwbgt v0.1.0"
-git push origin v0.1.0
+version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+git tag -a "v$version" -m "rccwbgt v$version"
+git push origin "v$version"
 ```
 
 The [release workflow](../.github/workflows/release.yml) checks the versions,
@@ -38,6 +41,42 @@ with the CI artifacts, and installs and tests the downloaded Linux wheel.
 Once that check passes, select **Review deployments** in the workflow run and
 approve `pypi`. The workflow publishes the same artifacts to PyPI and attaches
 the Python and R packages to the GitHub release.
+
+## npm
+
+For `0.1.0`, download the `npm-package` artifact from the original release
+run, which tested the tarball in Node and Chromium. Sign in to npm with the
+maintainer account, then check `npm whoami` and `npm view rccwbgt` before
+staging. Use npm 11.15+ with Node 22.14+.
+[v0.1.0 release run](https://github.com/zyf0717/rccwbgt/actions/runs/46850268491)
+
+```sh
+npm stage publish ./rccwbgt-0.1.0.tgz --access public --tag latest
+```
+
+First-time staging creates a public `0.0.0-stage` placeholder. Approve the
+tested version in npm's **Staged Packages** with 2FA to publish it.
+[npm staged publishing](https://docs.npmjs.com/staged-publishing/)
+
+For subsequent versions, run **npm release** on the same annotated tag used
+for PyPI. With **Stage** unchecked, the workflow tests the tarball and saves
+it with `SHA256SUMS`. For CI staging, set up the GitHub `npm` environment
+with a deployment tag rule for `v*.*.*`. In the npm package's
+**Trusted publishing** settings, enter the following GitHub Actions fields.
+
+| Field | Value |
+| --- | --- |
+| Organization or user | `zyf0717` |
+| Repository | `rccwbgt` |
+| Workflow filename | `npm-release.yml` |
+| Environment | `npm` |
+| Allowed action | `npm stage publish` |
+
+Run **npm release** on the shared tag with **Stage** checked. The workflow
+checks the tarball's identity and stages it with provenance. Review and
+approve the staged version on npm. To verify it after approval, install the
+exact version in a clean consumer and run `npm audit signatures`.
+[npm trusted publishing](https://docs.npmjs.com/trusted-publishers/)
 
 ## CRAN
 

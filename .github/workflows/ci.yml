@@ -40,6 +40,9 @@ jobs:
       CC: ${{ matrix.cc }}
     steps:
       - uses: actions/checkout@v6
+      - name: Check shared package versions
+        if: matrix.cc == 'gcc'
+        run: python3 scripts/check_versions.py
       - uses: actions/setup-python@v6
         with:
           python-version: "3.10"
@@ -126,36 +129,7 @@ jobs:
           if-no-files-found: error
 
   wasm:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: js/package-lock.json
-      - name: Pack the npm module
-        run: |
-          mkdir -p build
-          cat > build/emcc <<'SCRIPT'
-          #!/usr/bin/env bash
-          exec docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/src" -w /src \
-            emscripten/emsdk:4.0.20@sha256:460fff8f8ac87e11b16447fbd66538a686eafa0e4fb977aa0989ed19fe2079f7 emcc "$@"
-          SCRIPT
-          chmod +x build/emcc
-          cd js
-          npm ci
-          EMCC="$GITHUB_WORKSPACE/build/emcc" npm pack --pack-destination ../build
-      - name: Test the installed module in Node and Chromium
-        run: |
-          npm --prefix js exec -- playwright install --with-deps chromium
-          npm install --prefix build/npm-consumer "$PWD"/build/rccwbgt-*.tgz
-          node js/tests/installed.mjs build/npm-consumer
-      - uses: actions/upload-artifact@v7
-        with:
-          name: npm-package
-          path: build/rccwbgt-*.tgz
-          if-no-files-found: error
+    uses: ./.github/workflows/wasm.yml
 
   swift:
     strategy:

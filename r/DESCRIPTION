@@ -1,6 +1,6 @@
 Package: rccwbgt
 Title: Outdoor Wet Bulb Globe Temperature from Station Observations
-Version: 0.1.0
+Version: 0.1.1
 Authors@R: person("Yifei", "Zheng", email = "zyf0717@gmail.com",
     role = c("aut", "cre", "cph"), comment = c(ORCID = "0009-0001-4858-2025"))
 Description: Estimates outdoor wet bulb globe temperature from weather station

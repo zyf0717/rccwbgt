@@ -1,12 +1,10 @@
 name: npm release
 
 on:
-  push:
-    tags: ['npm-v*']
   workflow_dispatch:
     inputs:
       stage:
-        description: Stage the tested tarball on npm. Select an annotated npm release tag.
+        description: Stage the tested tarball on npm. Select the shared annotated release tag.
         type: boolean
         default: false
 
@@ -30,22 +28,13 @@ jobs:
         env:
           STAGE_REQUESTED: ${{ inputs.stage }}
         run: |
-          node <<'JS'
-          const assert = require('node:assert/strict');
-          const {version} = require('./js/package.json');
-          const lock = require('./js/package-lock.json');
-          assert.match(version, /^\d+\.\d+\.\d+$/);
-          assert.equal(lock.version, version);
-          assert.equal(lock.packages[''].version, version);
-          if (process.env.GITHUB_REF_TYPE === 'tag') {
-            assert.equal(process.env.GITHUB_REF_NAME, `npm-v${version}`);
-          } else {
-            assert.notEqual(process.env.STAGE_REQUESTED, 'true', 'Select an npm release tag to stage a package');
-          }
-          JS
+          python3 scripts/check_versions.py
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             test "$(git cat-file -t "$GITHUB_REF")" = tag
             git merge-base --is-ancestor HEAD refs/remotes/origin/main
+          elif [[ "$STAGE_REQUESTED" == true ]]; then
+            echo "Select the shared release tag to stage a package." >&2
+            exit 1
           fi
 
   wasm:
@@ -74,7 +63,7 @@ jobs:
       - name: Stage with Trusted Publishing and provenance
         working-directory: npm-package
         run: |
-          version="${GITHUB_REF_NAME#npm-v}"
+          version="${GITHUB_REF_NAME#v}"
           tarball="rccwbgt-$version.tgz"
           sha256sum --strict --check SHA256SUMS
           tar -xOf "$tarball" package/package.json |

@@ -40,6 +40,9 @@ jobs:
       CC: ${{ matrix.cc }}
     steps:
       - uses: actions/checkout@v6
+      - name: Check shared package versions
+        if: matrix.cc == 'gcc'
+        run: python3 scripts/check_versions.py
       - uses: actions/setup-python@v6
         with:
           python-version: "3.10"

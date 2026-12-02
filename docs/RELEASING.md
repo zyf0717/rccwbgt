@@ -22,12 +22,14 @@ who pushes the tag will approve the deployment. Trusted Publishing uses OIDC.
 To test the release build on all platforms, run **Release** manually from the
 Actions tab. Manual runs build and test the distributions.
 
-After CI passes on the release commit, push the annotated tag matching the
-package version.
+Set the same version in the native, Python, R, and npm package metadata and
+run `python3 scripts/check_versions.py`. After merging and passing CI,
+push the single annotated release tag from `main`. SwiftPM uses this tag
+as its package version.
 
 ```sh
-git tag -a v0.1.0 -m "rccwbgt v0.1.0"
-git push origin v0.1.0
+git tag -a v0.1.1 -m "rccwbgt v0.1.1"
+git push origin v0.1.1
 ```
 
 The [release workflow](../.github/workflows/release.yml) checks the versions,
@@ -41,18 +43,10 @@ the Python and R packages to the GitHub release.
 
 ## npm
 
-The npm package has its own version. After merging the matching
-`js/package.json` and `js/package-lock.json` versions to `main`, push an
-annotated npm tag from the release commit.
-
-```sh
-git tag -a npm-v0.1.1 -m "rccwbgt npm 0.1.1"
-git push origin npm-v0.1.1
-```
-
-The tag runs **npm release**, which installs the packed tarball in clean Node
-and Chromium consumers and saves it with `SHA256SUMS` in the `npm-package`
-artifact. Tag pushes and manual runs with **Stage** unchecked validate only.
+Run **npm release** manually on the same annotated tag used for PyPI.
+Leave **Stage** unchecked to install the packed tarball in clean Node and
+Chromium consumers and save it with `SHA256SUMS` in the `npm-package`
+artifact.
 
 For the first release, download that artifact, verify it with
 `sha256sum -c SHA256SUMS`, and sign in to npm with the maintainer account.
@@ -71,7 +65,7 @@ and use the CI staging procedure below for the same version.
 [npm staged publishing](https://docs.npmjs.com/staged-publishing/)
 
 For CI staging, set up the GitHub `npm` environment with a deployment tag
-rule for `npm-v*`. In the npm package's **Trusted publishing** settings,
+rule for `v*.*.*`. In the npm package's **Trusted publishing** settings,
 select GitHub Actions and enter the following fields.
 
 | Field | Value |
@@ -82,7 +76,7 @@ select GitHub Actions and enter the following fields.
 | Environment | `npm` |
 | Allowed action | `npm stage publish` |
 
-Run **npm release** on the npm tag with **Stage** checked. The workflow
+Run **npm release** on the shared tag with **Stage** checked. The workflow
 checks the tarball's identity and stages it with provenance. Review and
 approve the staged version on npm. To verify it after approval, install the
 exact version in a clean consumer and run `npm audit signatures`.
@@ -104,7 +98,7 @@ submission normally reports a `New submission` NOTE. Review any other
 diagnostics and explain outstanding notes on the submission form.
 
 ```sh
-R CMD check --as-cran rccwbgt_0.1.0.tar.gz
+R CMD check --as-cran rccwbgt_0.1.1.tar.gz
 ```
 
 The maintainer uploads the source archive through the CRAN submission form

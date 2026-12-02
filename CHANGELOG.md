@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.1 (npm)
+## 0.1.1
 
 - Prepare the first npm release of the JavaScript and WebAssembly package.
 

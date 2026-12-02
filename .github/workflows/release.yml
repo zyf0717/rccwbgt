@@ -21,25 +21,10 @@ jobs:
         with:
           fetch-depth: 0
       - run: |
-          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            test "$(git cat-file -t "$GITHUB_REF_NAME")" = tag
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            test "$(git cat-file -t "$GITHUB_REF")" = tag
           fi
-          python3 - <<'PY'
-          import os
-          import re
-          import tomllib
-          from pathlib import Path
-
-          version = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
-          if not re.fullmatch(r"\d+\.\d+\.\d+", version):
-              raise SystemExit(f"Expected a final release version, got {version}")
-          if os.environ["GITHUB_EVENT_NAME"] == "push" and os.environ["GITHUB_REF_NAME"] != f"v{version}":
-              raise SystemExit(f"Expected the annotated release tag v{version}")
-          cmake = re.search(r"^project\(rccwbgt VERSION (\S+)", Path("CMakeLists.txt").read_text(), re.M)
-          r = re.search(r"^Version: (\S+)", Path("r/DESCRIPTION").read_text(), re.M)
-          if cmake is None or r is None or {version, cmake[1], r[1]} != {version}:
-              raise SystemExit("Release version differs across packages")
-          PY
+          python3 scripts/check_versions.py
 
   ci:
     needs: release-tag

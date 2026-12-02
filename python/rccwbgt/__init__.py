@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Literal
 
 __all__ = ["Input", "Model", "Result", "calculate", "calculate_batch"]
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 Model = Literal["RCCD167L", "RCCD207", "RCC-NWS"]
 _MODELS = {"RCCD167L": 0, "RCCD207": 1, "RCC-NWS": 2}

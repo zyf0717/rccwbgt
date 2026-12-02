@@ -1,33 +1,20 @@
 # rccwbgt
 
 Estimate outdoor wet bulb globe temperature (WBGT) from station observations
-using RCCD167L, RCCD207, or RCC-NWS. One C11 kernel serves C, Python, R,
-JavaScript via WebAssembly, and Swift. The result includes psychrometric wet
-bulb, natural wet bulb, and globe temperatures in °C.
+using RCCD167L, RCCD207, or RCC-NWS. One C11 kernel serves Python, R,
+JavaScript via WebAssembly, SwiftPM, and native C. The result includes
+psychrometric wet bulb, natural wet bulb, and globe temperatures in °C.
 
-## Native C
+## Model and inputs
 
-```sh
-cmake -S . -B build/native -DCMAKE_BUILD_TYPE=Release
-cmake --build build/native --config Release
-ctest --test-dir build/native -C Release --output-on-failure
-cmake --install build/native --config Release --prefix build/install
-```
+The examples use the default model, `RCCD167L`. To select `RCCD207` or
+`RCC-NWS`, pass `model` by name in Python and R or as the second argument
+in JavaScript.
 
-Include `rccwbgt.h` and link `rccwbgt::static` or `rccwbgt::shared` after
-`find_package(rccwbgt 0.1 CONFIG REQUIRED)`. The install also supplies
-`pkg-config` metadata. Pass the model as the first argument in C.
-
-```c
-#include "rccwbgt.h"
-
-int main(void)
-{
-    const rccwbgt_input_v1 weather = {1710914400, 12.9716, 77.5946, 32, 40, 900, 2, 800};
-    rccwbgt_output_v1 result;
-    return rccwbgt_calculate_v1(RCCWBGT_MODEL_RCCD207, &weather, &result) != RCCWBGT_OK;
-}
-```
+Use UTC Unix seconds at the observation instant or averaging midpoint, station
+pressure, exposure-height wind, and global horizontal irradiance. The model
+reference documents units, status codes, the solar calculation, and the
+twilight behavior. [Model and ABI reference](docs/model.md)
 
 ## Python
 
@@ -37,10 +24,8 @@ Install the published package. [PyPI](https://pypi.org/project/rccwbgt/)
 python -m pip install rccwbgt
 ```
 
-To install from a source checkout, run `python -m pip install .`.
-
 ```python
-from rccwbgt import Input, calculate, calculate_batch
+from rccwbgt import Input, calculate
 
 weather = Input(
     timestamp_utc_s=1710914400,
@@ -52,31 +37,25 @@ weather = Input(
     wind_speed_m_s=2.0,
     solar_w_m2=800.0,
 )
-result = calculate(weather)
+# Replace "RCCD167L" with "RCCD207" or "RCC-NWS".
+result = calculate(weather, model="RCCD167L")
 assert result.status == 0
-print(result.wbgt_c)  # 28.86390554314143
-results = calculate_batch([weather, weather], model="RCCD207")
+print(result.wbgt_c)  # about 28.86 °C
 ```
 
 ## R
 
-Install the latest GitHub release from [R-universe](https://zyf0717.r-universe.dev/rccwbgt).
+Install the published package. [R-universe](https://zyf0717.r-universe.dev/rccwbgt)
 
 ```r
 install.packages("rccwbgt", repos = "https://zyf0717.r-universe.dev")
 ```
 
-To build from this checkout:
-
-```sh
-python scripts/build_r.py build/r
-R CMD INSTALL build/r/rccwbgt_0.1.0.tar.gz
-```
-
 ```r
 library(rccwbgt)
 weather <- rccwbgt_input(1710914400, 12.9716, 77.5946, 32, 40, 900, 2, 800)
-result <- calculate(weather, model = "RCC-NWS")
+# Replace "RCCD167L" with "RCCD207" or "RCC-NWS".
+result <- calculate(weather, model = "RCCD167L")
 stopifnot(result$status == 0L)
 result$wbgt_c
 ```
@@ -92,29 +71,32 @@ Install the published package. [npm](https://www.npmjs.com/package/rccwbgt)
 npm install rccwbgt
 ```
 
-The module works in Node.js and browsers through ESM. It embeds the WASM module
-and includes TypeScript declarations. [JavaScript example](js/README.md)
+Run the example as an ES module, such as an `.mjs` file in Node.js.
 
-To build a tarball from source, put Node.js 22+ and Emscripten 4.0.20 on the
-path and run `npm pack` from `js/`.
+```js
+import { createRCCWBGT } from 'rccwbgt';
 
-## SwiftPM
+const rcc = await createRCCWBGT();
+const weather = {
+  timestamp_utc_s: 1710914400,
+  latitude_deg_north: 12.9716,
+  longitude_deg_east: 77.5946,
+  air_temperature_c: 32,
+  relative_humidity_percent: 40,
+  pressure_hpa: 900,
+  wind_speed_m_s: 2,
+  solar_w_m2: 800,
+};
+// Replace 'RCCD167L' with 'RCCD207' or 'RCC-NWS'.
+const result = rcc.calculate(weather, 'RCCD167L');
+console.log(result.status, result.wbgt_c);
+```
 
-Add this checkout via `.package(path: "/path/to/rccwbgt")` and add
-`.product(name: "CRCCWBGT", package: "rccwbgt")` to your target dependencies.
-Import `CRCCWBGT` to use the native structs, model constants, and functions.
-[Swift example](tests/swift/Tests/ConsumerTests/ConsumerTests.swift)
+The ES module embeds WebAssembly and includes TypeScript declarations.
+[JavaScript API](js/README.md)
 
-## Model and inputs
-
-Select one model for a single observation or an entire batch. Python, R, and
-JavaScript default to `RCCD167L` and also accept `RCCD207` and `RCC-NWS`.
-
-Use UTC Unix seconds at the observation instant or averaging midpoint, station
-pressure, exposure-height wind, and global horizontal irradiance. The model
-reference documents units, status codes, the solar calculation, and the
-twilight behavior. [Model and ABI reference](docs/model.md)
-
-See [releasing](docs/RELEASING.md) for Trusted Publishing setup and tag releases.
+[Source builds](docs/build.md) · [SwiftPM](docs/build.md#swiftpm) ·
+[Native C](docs/build.md#native-c) · [Contributing](CONTRIBUTING.md) ·
+[Release guide](docs/RELEASING.md)
 
 Licensed under Apache-2.0. [License](LICENSE) · [Citation](CITATION.cff)

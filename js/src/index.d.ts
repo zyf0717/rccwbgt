@@ -10,7 +10,7 @@ export interface Input {
 }
 
 export interface Result {
-  status: 0 | 2 | 3;
+  status: 0 | 2 | 3 | 4;
   psychrometric_wet_bulb_c: number;
   natural_wet_bulb_c: number;
   globe_temperature_c: number;

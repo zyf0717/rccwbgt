@@ -155,6 +155,27 @@ static void check_invalid(rccwbgt_output_v1 output, int32_t status)
         && isnan(output.globe_temperature_c) && isnan(output.wbgt_c), "invalid outputs must be NaN");
 }
 
+static void check_irradiance(rccwbgt_model model)
+{
+    rccwbgt_input_v1 weather = {1710914400, 12.9716, 77.5946, 32, 40, 900, 2, 0};
+    rccwbgt_output_v1 dark, result;
+    check(rccwbgt_calculate_v1(model, &weather, &dark) == RCCWBGT_OK, "zero daytime irradiance");
+    weather.solar_w_m2 = nextafter(0.5, 0.0);
+    check(rccwbgt_calculate_v1(model, &weather, &result) == RCCWBGT_OK, "low daytime irradiance");
+    check(result.globe_temperature_c == dark.globe_temperature_c
+        && result.natural_wet_bulb_c == dark.natural_wet_bulb_c, "subthreshold irradiance uses zero");
+
+    const double cutoff = cos(87.0 * 0.017453292519943295);
+    weather.solar_w_m2 = 0.5;
+    check(rccwbgt_calculate_v1(model, &weather, &result) == RCCWBGT_OK
+        && result.wbgt_c > dark.wbgt_c, "daytime retains exactly 0.5 W/m2");
+    check(rccwbgt_from_solar(model, &weather, nextafter(cutoff, 1.0), 0, &result) == RCCWBGT_OK,
+          "daylight side of zenith cutoff");
+    check(rccwbgt_from_solar(model, &weather, cutoff, 0, &result) == RCCWBGT_OUTSIDE_MODEL_DOMAIN,
+          "positive irradiance at the nighttime boundary");
+    check_invalid(result, RCCWBGT_OUTSIDE_MODEL_DOMAIN);
+}
+
 static void check_api(rccwbgt_model model)
 {
     const rccwbgt_input_v1 valid = {1710914400, 12.9716, 77.5946, 32, 40, 900, 2, 800};
@@ -210,6 +231,7 @@ int main(void)
     check_components();
     check_solar();
     for (size_t i = 0; i < sizeof models / sizeof models[0]; ++i) {
+        check_irradiance(models[i]);
         check_api(models[i]);
     }
     return EXIT_SUCCESS;

@@ -114,7 +114,7 @@ static double nws_wet_bulb(double air_c, double wet_c, double solar_w_m2, double
 /* Dimiceli globe linearization, RCC WP-25-001 equations 3–4 and Table 5. */
 static double globe_temperature(rccwbgt_model model, double air_c, double vapor_hpa,
                                 double solar_w_m2, double wind_m_s,
-                                double cosine_zenith, double direct_fraction)
+                                double cosine_zenith, double direct_fraction, int daytime)
 {
     const double sigma = 5.67e-8;
     const double air_emissivity = 0.575 * pow(vapor_hpa, 1.0 / 7.0);
@@ -140,7 +140,7 @@ static double globe_temperature(rccwbgt_model model, double air_c, double vapor_
     const double radiative_gain = solar_w_m2 * (direct_gain + diffuse_gain) + longwave;
 
     double convection = 0.0;
-    if (cosine_zenith > cos(87.0 * radians_per_degree)) {
+    if (daytime) {
         const double wind_m_h = fmax(1.0, wind_m_s) * 3600.0;
         convection = h_day * pow(wind_m_h, 0.58) / (globe_emissivity * sigma);
     }
@@ -157,6 +157,11 @@ int32_t rccwbgt_from_solar(rccwbgt_model model, const rccwbgt_input_v1 *input,
                           double cosine_zenith, double direct_fraction,
                           rccwbgt_output_v1 *output)
 {
+    const int daytime = cosine_zenith > cos(87.0 * radians_per_degree);
+    /* With zero nighttime convection, positive irradiance can yield extreme globe temperatures. */
+    if (!daytime && input->solar_w_m2 > 0.0) {
+        return fail(output, RCCWBGT_OUTSIDE_MODEL_DOMAIN);
+    }
     const double air_c = input->air_temperature_c;
     const double vapor_hpa = vapor_pressure(air_c, input->relative_humidity_percent);
     const double wet_c = psychrometric_wet_bulb(air_c, input->relative_humidity_percent,
@@ -165,7 +170,7 @@ int32_t rccwbgt_from_solar(rccwbgt_model model, const rccwbgt_input_v1 *input,
         ? nws_wet_bulb(air_c, wet_c, input->solar_w_m2, input->wind_speed_m_s)
         : rccnl_wet_bulb(air_c, wet_c, input->solar_w_m2, input->wind_speed_m_s);
     const double globe_c = globe_temperature(model, air_c, vapor_hpa, input->solar_w_m2,
-                                             input->wind_speed_m_s, cosine_zenith, direct_fraction);
+                                             input->wind_speed_m_s, cosine_zenith, direct_fraction, daytime);
     /* RCC WP-25-001 equation 1 and Table 5. */
     const double wbgt_c = 0.1 * air_c + 0.2 * globe_c + 0.7 * natural_c;
     if (!isfinite(wet_c) || !isfinite(natural_c) || !isfinite(globe_c) || !isfinite(wbgt_c)) {
@@ -197,15 +202,19 @@ static int valid_input(rccwbgt_model model, const rccwbgt_input_v1 *input)
         && isfinite(input->solar_w_m2) && input->solar_w_m2 >= 0.0;
 }
 
-static int32_t calculate_row(rccwbgt_model model, const rccwbgt_input_v1 *input,
+static int32_t calculate_row(rccwbgt_model model, rccwbgt_input_v1 input,
                              rccwbgt_output_v1 *output)
 {
-    if (!valid_input(model, input)) {
+    if (!valid_input(model, &input)) {
         return fail(output, RCCWBGT_INVALID_INPUT);
     }
-    const rccwbgt_solar_position sun = rccwbgt_sun(input);
-    const double direct_fraction = rccwbgt_direct_fraction(input->solar_w_m2, sun);
-    return rccwbgt_from_solar(model, input, sun.cosine_zenith, direct_fraction, output);
+    /* RCC WP-23-001 Appendix A applies this threshold only to the calculation. */
+    if (input.solar_w_m2 < 0.5) {
+        input.solar_w_m2 = 0.0;
+    }
+    const rccwbgt_solar_position sun = rccwbgt_sun(&input);
+    const double direct_fraction = rccwbgt_direct_fraction(input.solar_w_m2, sun);
+    return rccwbgt_from_solar(model, &input, sun.cosine_zenith, direct_fraction, output);
 }
 
 int32_t rccwbgt_calculate_v1(
@@ -217,7 +226,7 @@ int32_t rccwbgt_calculate_v1(
     if (input == NULL || !valid_model(model)) {
         return fail(output, RCCWBGT_INVALID_ARGUMENT);
     }
-    return calculate_row(model, input, output);
+    return calculate_row(model, *input, output);
 }
 
 int32_t rccwbgt_calculate_batch_v1(
@@ -227,7 +236,7 @@ int32_t rccwbgt_calculate_batch_v1(
         return RCCWBGT_INVALID_ARGUMENT;
     }
     for (size_t i = 0; i < count; ++i) {
-        calculate_row(model, &inputs[i], &outputs[i]);
+        calculate_row(model, inputs[i], &outputs[i]);
     }
     return RCCWBGT_OK;
 }

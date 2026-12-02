@@ -25,7 +25,8 @@ enum {
     RCCWBGT_OK = 0,
     RCCWBGT_INVALID_ARGUMENT = 1,
     RCCWBGT_INVALID_INPUT = 2,
-    RCCWBGT_NUMERIC_ERROR = 3
+    RCCWBGT_NUMERIC_ERROR = 3,
+    RCCWBGT_OUTSIDE_MODEL_DOMAIN = 4
 };
 
 /* Fixed-width model selector for the v1 ABI. */

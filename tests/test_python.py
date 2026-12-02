@@ -28,11 +28,13 @@ class ModelTest(unittest.TestCase):
                                                    delta=1e-8)
 
                 invalid = replace(inputs[0], wind_speed_m_s=math.nan)
-                results = calculate_batch([inputs[0], invalid, inputs[1]], model=model)
-                self.assertEqual(results[0::2], batch[:2])
-                self.assertEqual(results[1].status, 2)
-                self.assertTrue(all(math.isnan(getattr(results[1], field.name))
-                                    for field in fields(Result)[1:]))
+                horizon = next(record for row, record in zip(rows, inputs) if row["id"] == "horizon_equator")
+                twilight = replace(horizon, solar_w_m2=30)
+                results = calculate_batch([inputs[0], twilight, invalid, inputs[1]], model=model)
+                self.assertEqual([results[0], results[-1]], batch[:2])
+                for failed, status in ((calculate(twilight, model=model), 4), (results[1], 4), (results[2], 2)):
+                    self.assertEqual(failed.status, status)
+                    self.assertTrue(all(math.isnan(getattr(failed, field.name)) for field in fields(Result)[1:]))
                 self.assertEqual(calculate_batch([], model=model), [])
                 calm = replace(inputs[0], wind_speed_m_s=0)
                 self.assertEqual(calculate(calm, model=model).status, 0 if model == "RCC-NWS" else 2)

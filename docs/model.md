@@ -44,13 +44,32 @@ irradiance is zero.
 
 The globe models use an emissivity of 0.95, ground albedo of 0.2, and the
 Dimiceli constant `5.67e-8` in the published Celsius linearization. The
-daytime convection coefficients apply below 87° zenith. Convection is zero
-from 87° onward.
-The supplied irradiance drives both the globe and natural wet bulb.
-With convection set to zero, even modest positive irradiance near the horizon
-can yield an unrealistically high globe estimate.
-[RCC WP-25-001, §§3.1, 3.2 and 4](https://econet.climate.ncsu.edu/wp-content/uploads/2025/07/WP-25-001_FINAL.pdf) ·
+daytime convection coefficients apply below 87° geometric solar zenith.
+At 87° and above, the kernel uses the nighttime coefficient of zero for all
+three models.
+[RCC WP-25-001, §3.1 and Table 5](https://econet.climate.ncsu.edu/wp-content/uploads/2025/07/WP-25-001_FINAL.pdf#page=16) ·
 [Dimiceli and Piltz](https://www.weather.gov/media/tsa/pdf/WBGTpaper2.pdf)
+
+### Low irradiance and twilight
+
+At any solar angle, the kernel treats a valid irradiance reading below
+0.5 W/m² as zero for the solar partition, globe, and natural wet-bulb
+calculations. This follows the RCC campaign's calculation procedure and
+preserves the caller's measurement. Exactly 0.5 W/m² counts as measured
+radiation.
+[RCC WP-23-001, Appendix A, p. A-1](https://www.trmc.osd.mil/wiki/download/attachments/240255069/WP-23-001.pdf?api=v2#page=37)
+
+At zenith ≥87° with irradiance ≥0.5 W/m², `rccwbgt` returns
+`RCCWBGT_OUTSIDE_MODEL_DOMAIN` (4) and NaN for all four temperatures.
+This is a package safeguard. The 2025 report switches off globe convection
+at the day/night boundary. Its globe equation still admits solar heat gain,
+so a genuine twilight reading can produce an extreme WBGT. For example,
+with 29 °C air and 30 W/m² at the equatorial horizon test site, the
+unguarded equations give 276–524 °C WBGT across the three models. Flagging
+the row prevents a spurious daily maximum without replacing the measured
+radiation with zero. Nighttime readings below 0.5 W/m² produce the usual
+zero-irradiance estimate.
+[RCC WP-25-001, §3.1, Equations 3–4](https://econet.climate.ncsu.edu/wp-content/uploads/2025/07/WP-25-001_FINAL.pdf#page=15)
 
 ## ABI and status codes
 
@@ -70,6 +89,7 @@ the platform's native struct alignment.
 | 1 | Invalid C call, such as an unknown model or a null pointer for a nonempty batch. |
 | 2 | Observation outside the input contract. |
 | 3 | A temperature calculation is undefined or nonfinite. |
+| 4 | Outside the model domain. Geometric solar zenith is ≥87° and measured irradiance is ≥0.5 W/m². |
 
 The scalar C function returns the row status. The batch C function returns call
 status and writes a status for every row in input order. Failed rows have NaN

@@ -29,8 +29,9 @@ and outdoor wet bulb globe temperature using the selected RCC model.
 \code{rccwbgt_input()} returns a data frame and recycles scalar inputs.
 \code{calculate()} returns one row per observation with integer \code{status}
 and four temperature columns in degrees Celsius. Failed rows have NaN
-temperatures. Status is 0 for success, 2 for invalid input, and 3 for a
-numerical failure.
+temperatures. Status is 0 for success, 2 for invalid input, 3 for a
+numerical failure, and 4 for irradiance of at least 0.5 W/m² at a solar
+zenith angle of 87 degrees or greater.
 }
 \examples{
 weather <- rccwbgt_input(1710914400, 12.9716, 77.5946, 32, 40, 900, 2, 800)

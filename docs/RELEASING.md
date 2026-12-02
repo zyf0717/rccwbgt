@@ -17,7 +17,7 @@ In [GitHub Environments](https://github.com/zyf0717/rccwbgt/settings/environment
 require a reviewer only for `pypi`. Leave self-review enabled if the maintainer
 who pushes the tag will approve the deployment. Trusted Publishing uses OIDC.
 
-## Release a version
+## Release a new version
 
 To test the release build on all platforms, run **Release** manually from the
 Actions tab. Manual runs build and test the distributions.
@@ -28,8 +28,9 @@ push the single annotated release tag from `main`. SwiftPM uses this tag
 as its package version.
 
 ```sh
-git tag -a v0.1.1 -m "rccwbgt v0.1.1"
-git push origin v0.1.1
+version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+git tag -a "v$version" -m "rccwbgt v$version"
+git push origin "v$version"
 ```
 
 The [release workflow](../.github/workflows/release.yml) checks the versions,
@@ -43,30 +44,25 @@ the Python and R packages to the GitHub release.
 
 ## npm
 
-Run **npm release** manually on the same annotated tag used for PyPI.
-Leave **Stage** unchecked to install the packed tarball in clean Node and
-Chromium consumers and save it with `SHA256SUMS` in the `npm-package`
-artifact.
-
-For the first release, download that artifact, verify it with
-`sha256sum -c SHA256SUMS`, and sign in to npm with the maintainer account.
-Check `npm whoami` and `npm view rccwbgt` before staging. Use npm 11.15+
-with Node 22.14+ to stage the checked archive.
+For `0.1.0`, download the `npm-package` artifact from the original release
+run, which tested the tarball in Node and Chromium. Sign in to npm with the
+maintainer account, then check `npm whoami` and `npm view rccwbgt` before
+staging. Use npm 11.15+ with Node 22.14+.
+[v0.1.0 release run](https://github.com/zyf0717/rccwbgt/actions/runs/46850268491)
 
 ```sh
-npm stage publish ./rccwbgt-0.1.1.tgz --access public --tag latest
+npm stage publish ./rccwbgt-0.1.0.tgz --access public --tag latest
 ```
 
 First-time staging creates a public `0.0.0-stage` placeholder. Approve the
-tested version in npm's **Staged Packages** with 2FA to publish it. If npm
-offers Trusted publishing settings on the placeholder and you want CI
-provenance for the first release, configure trust, reject the local stage,
-and use the CI staging procedure below for the same version.
+tested version in npm's **Staged Packages** with 2FA to publish it.
 [npm staged publishing](https://docs.npmjs.com/staged-publishing/)
 
-For CI staging, set up the GitHub `npm` environment with a deployment tag
-rule for `v*.*.*`. In the npm package's **Trusted publishing** settings,
-select GitHub Actions and enter the following fields.
+For subsequent versions, run **npm release** on the same annotated tag used
+for PyPI. With **Stage** unchecked, the workflow tests the tarball and saves
+it with `SHA256SUMS`. For CI staging, set up the GitHub `npm` environment
+with a deployment tag rule for `v*.*.*`. In the npm package's
+**Trusted publishing** settings, enter the following GitHub Actions fields.
 
 | Field | Value |
 | --- | --- |
@@ -98,7 +94,7 @@ submission normally reports a `New submission` NOTE. Review any other
 diagnostics and explain outstanding notes on the submission form.
 
 ```sh
-R CMD check --as-cran rccwbgt_0.1.1.tar.gz
+R CMD check --as-cran rccwbgt_0.1.0.tar.gz
 ```
 
 The maintainer uploads the source archive through the CRAN submission form

@@ -54,6 +54,14 @@ results = calculate_batch([weather, weather], model="RCCD207")
 
 ## R
 
+Install the latest GitHub release from [R-universe](https://zyf0717.r-universe.dev/rccwbgt).
+
+```r
+install.packages("rccwbgt", repos = "https://zyf0717.r-universe.dev")
+```
+
+To build from this checkout:
+
 ```sh
 python scripts/build_r.py build/r
 R CMD INSTALL build/r/rccwbgt_0.1.0.tar.gz
@@ -93,5 +101,7 @@ Use UTC Unix seconds at the observation instant or averaging midpoint, station
 pressure, exposure-height wind, and global horizontal irradiance. The model
 reference documents units, status codes, the solar calculation, and the
 twilight behavior. [Model and ABI reference](docs/model.md)
+
+See [releasing](docs/RELEASING.md) for Trusted Publishing setup and tag releases.
 
 Licensed under Apache-2.0. [License](LICENSE) · [Citation](CITATION.cff)

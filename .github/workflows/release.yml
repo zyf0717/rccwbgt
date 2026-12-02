@@ -1,0 +1,198 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release-tag:
+    name: Verify release tag and version
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - run: |
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            test "$(git cat-file -t "$GITHUB_REF_NAME")" = tag
+          fi
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import tomllib
+          from pathlib import Path
+
+          version = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
+          if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+              raise SystemExit(f"Expected a final release version, got {version}")
+          if os.environ["GITHUB_EVENT_NAME"] == "push" and os.environ["GITHUB_REF_NAME"] != f"v{version}":
+              raise SystemExit(f"Expected the annotated release tag v{version}")
+          cmake = re.search(r"^project\(rccwbgt VERSION (\S+)", Path("CMakeLists.txt").read_text(), re.M)
+          r = re.search(r"^Version: (\S+)", Path("r/DESCRIPTION").read_text(), re.M)
+          npm = json.loads(Path("js/package.json").read_text())["version"]
+          if cmake is None or r is None or {version, cmake[1], r[1], npm} != {version}:
+              raise SystemExit("Release version differs across packages")
+          PY
+
+  ci:
+    needs: release-tag
+    uses: ./.github/workflows/ci.yml
+    with:
+      release: true
+
+  wheels:
+    name: Build and test wheel (${{ matrix.artifact }})
+    needs: release-tag
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+            artifact: linux-x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+            artifact: linux-aarch64
+          - runner: macos-15-intel
+            arch: x86_64
+            artifact: macos-x86_64
+          - runner: macos-15
+            arch: arm64
+            artifact: macos-arm64
+          - runner: windows-2022
+            arch: AMD64
+            artifact: windows-amd64
+    runs-on: ${{ matrix.runner }}
+    env:
+      CIBW_BUILD: cp310-*
+      CIBW_SKIP: '*-musllinux_*'
+      CIBW_ARCHS: ${{ matrix.arch }}
+      CIBW_TEST_COMMAND: python "{project}/tests/test_python.py"
+      CIBW_ENVIRONMENT_WINDOWS: CMAKE_GENERATOR="Visual Studio 17 2022" CMAKE_GENERATOR_PLATFORM=x64
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pypa/cibuildwheel@v4.1.1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-dist-${{ matrix.artifact }}
+          path: wheelhouse/*.whl
+          if-no-files-found: error
+
+  sdist:
+    name: Build and test Python source distribution
+    needs: release-tag
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.10'
+      - run: |
+          python -m pip install build twine
+          python -m build --sdist
+          python -m twine check dist/*
+          python -m venv "$RUNNER_TEMP/rccwbgt-sdist"
+          "$RUNNER_TEMP/rccwbgt-sdist/bin/python" -m pip install dist/*.tar.gz
+          "$RUNNER_TEMP/rccwbgt-sdist/bin/python" tests/test_python.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-dist-sdist
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  testpypi-publish:
+    name: Publish to TestPyPI
+    if: github.event_name == 'push'
+    needs: [ci, wheels, sdist]
+    runs-on: ubuntu-24.04
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/p/rccwbgt
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-dist-*
+          path: dist
+          merge-multiple: true
+      - name: Require the complete release matrix
+        run: |
+          shopt -s nullglob
+          wheels=(dist/*.whl)
+          sources=(dist/*.tar.gz)
+          test "${#wheels[@]}" -eq 5 && test "${#sources[@]}" -eq 1
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          skip-existing: true
+
+  testpypi-smoke:
+    name: Verify TestPyPI file hashes and wheel installation
+    needs: testpypi-publish
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.10'
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-dist-*
+          path: dist
+          merge-multiple: true
+      - name: Verify published artifact identity and download wheel
+        run: python scripts/verify_testpypi.py "${GITHUB_REF_NAME#v}"
+      - name: Test the downloaded wheel
+        run: |
+          python -m pip install --no-index --no-deps testpypi/*.whl
+          python tests/test_python.py
+
+  pypi-publish:
+    name: Publish to PyPI
+    needs: testpypi-smoke
+    runs-on: ubuntu-24.04
+    environment:
+      name: pypi
+      url: https://pypi.org/p/rccwbgt
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-dist-*
+          path: dist
+          merge-multiple: true
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  github-release:
+    name: Create GitHub release
+    needs: pypi-publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-dist-*
+          path: dist
+          merge-multiple: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: r-source
+          path: r-dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* r-dist/* --verify-tag --generate-notes

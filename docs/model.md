@@ -1,11 +1,19 @@
-# RCCD167L model and input contract
+# RCC models and input contract
 
-RCCD167L is the outdoor WBGT estimator in Table 5 of RCC WP-25-001. The C
-implementation evaluates the NWS psychrometric wet bulb from Appendix B,
-the RCCNL natural wet bulb from Equation 9, and the Dim167L globe from
-Equations 3–4. Equation 1 then weights air, globe, and natural wet bulb
-temperatures by 0.1, 0.2, and 0.7, respectively.
+Each estimator combines a Dimiceli globe temperature with a natural wet-bulb
+temperature as specified in Table 5. All three use the Appendix B
+psychrometric wet bulb and the Equation 1 weighting of 0.1 air, 0.2 globe,
+and 0.7 natural wet-bulb temperature.
 [RCC WP-25-001](https://econet.climate.ncsu.edu/wp-content/uploads/2025/07/WP-25-001_FINAL.pdf)
+
+| Model | Globe radiation term | Daytime convection coefficient | Natural wet bulb |
+| --- | --- | ---: | --- |
+| RCCD167L | Equation 4 in the Equation 3 solution | 0.167 | Equation 9 |
+| RCCD207 | Equation 3 | 0.207 | Equation 9 |
+| RCC-NWS | Equation 3 | 0.228 | Equation 8 |
+
+RCC-NWS is the NWS estimator evaluated in Table 5, using station inputs and
+the same solar partition as the other two models.
 
 | Field | Required observation |
 | --- | --- |
@@ -15,13 +23,13 @@ temperatures by 0.1, 0.2, and 0.7, respectively.
 | `air_temperature_c` | Dry-bulb air temperature in °C, above the saturation equation's singularity at −237.3 °C. |
 | `relative_humidity_percent` | Relative humidity in percent, greater than zero and at most 100. |
 | `pressure_hpa` | Positive station pressure in hPa. |
-| `wind_speed_m_s` | Positive wind speed at the exposure height in m/s. |
+| `wind_speed_m_s` | Wind speed at exposure height in m/s. RCC-NWS accepts zero. RCCD167L and RCCD207 require positive wind. |
 | `solar_w_m2` | Nonnegative global horizontal irradiance in W/m². |
 
 Supply all eight fields as finite numbers. The observed air temperature is
 also the psychrometric wet bulb at 100% RH. The globe calculation floors
-wind at 1 m/s before converting to m/h for Equation 3. Equation 9 uses the
-supplied wind speed and is undefined in calm conditions.
+wind at 1 m/s before converting to m/h for Equation 3. The natural wet bulb
+uses the supplied wind in m/s.
 
 ## Solar and globe calculations
 
@@ -34,9 +42,10 @@ irradiance is zero.
 [USNO solar coordinates](https://aa.usno.navy.mil/faq/sun_approx) ·
 [Liljegren et al. (2008)](https://doi.org/10.1080/15459620802310770)
 
-Dim167L uses a globe emissivity of 0.95, ground albedo of 0.2, and the
+The globe models use an emissivity of 0.95, ground albedo of 0.2, and the
 Dimiceli constant `5.67e-8` in the published Celsius linearization. The
-convection coefficient is 0.167 below 87° zenith and zero from 87° onward.
+daytime convection coefficients apply below 87° zenith. Convection is zero
+from 87° onward.
 The supplied irradiance drives both the globe and natural wet bulb.
 With convection set to zero, even modest positive irradiance near the horizon
 can yield an unrealistically high globe estimate.
@@ -44,6 +53,11 @@ can yield an unrealistically high globe estimate.
 [Dimiceli and Piltz](https://www.weather.gov/media/tsa/pdf/WBGTpaper2.pdf)
 
 ## ABI and status codes
+
+The C scalar and batch APIs take an `int32_t` model selector first.
+Use `RCCWBGT_MODEL_RCCD167L` (0), `RCCWBGT_MODEL_RCCD207` (1), or
+`RCCWBGT_MODEL_RCC_NWS` (2). An unknown selector is a call error, including
+for an empty batch.
 
 The v1 C input struct contains eight doubles in the order above. The result
 contains an `int32_t` status followed by `psychrometric_wet_bulb_c`,
@@ -53,20 +67,21 @@ the platform's native struct alignment.
 | Code | Meaning |
 | --- | --- |
 | 0 | Successful call or observation. |
-| 1 | Invalid C call, such as a null pointer for a nonempty batch. |
+| 1 | Invalid C call, such as an unknown model or a null pointer for a nonempty batch. |
 | 2 | Observation outside the input contract. |
 | 3 | A temperature calculation is undefined or nonfinite. |
 
 The scalar C function returns the row status. The batch C function returns call
 status and writes a status for every row in input order. Failed rows have NaN
-in all four temperature fields. A zero-length batch succeeds with null
+in all four temperature fields. A zero-length batch with a valid model succeeds with null
 pointers. Each call uses caller-owned input and output buffers.
 
 ## Numerical validation
 
-The fixed-sun component values are from the independent 80-digit Decimal
-fixtures in HeatStressPy. The UTC station fixtures combine those reference
-equations with a separate high-precision solar calculation. A separate set of
+The fixed-sun test values use the independent 80-digit Decimal reference
+calculation from HeatStressPy, with the Equation 3 coefficient set to 0.207
+for RCCD207. The UTC station fixtures combine those reference equations
+with a separate high-precision solar calculation. A separate set of
 geometric zenith checks uses NREL SPA values computed with pvlib. The tests
 compare all four temperatures against the fixed-sun and station references
 with a tolerance of 1e-8 °C. This tolerance measures agreement between

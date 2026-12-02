@@ -6,8 +6,9 @@
 
 #include "rccwbgt.h"
 
-static SEXP rccwbgt_rows(SEXP columns)
+static SEXP rccwbgt_rows(SEXP model_id, SEXP columns)
 {
+    const rccwbgt_model model = Rf_asInteger(model_id);
     const double *inputs[8];
     for (int i = 0; i < 8; ++i) {
         inputs[i] = REAL(VECTOR_ELT(columns, i));
@@ -37,7 +38,7 @@ static SEXP rccwbgt_rows(SEXP columns)
             inputs[4][i], inputs[5][i], inputs[6][i], inputs[7][i]
         };
         rccwbgt_output_v1 output;
-        rccwbgt_calculate_v1(&input, &output);
+        rccwbgt_calculate_v1(model, &input, &output);
         status[i] = output.status;
         psychrometric[i] = output.psychrometric_wet_bulb_c;
         natural[i] = output.natural_wet_bulb_c;
@@ -52,7 +53,7 @@ static SEXP rccwbgt_rows(SEXP columns)
 void attribute_visible R_init_rccwbgt(DllInfo *dll)
 {
     static const R_CallMethodDef methods[] = {
-        {"rccwbgt_rows", (DL_FUNC)&rccwbgt_rows, 1},
+        {"rccwbgt_rows", (DL_FUNC)&rccwbgt_rows, 2},
         {NULL, NULL, 0}
     };
     R_registerRoutines(dll, NULL, methods, NULL, NULL);

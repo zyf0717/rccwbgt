@@ -1,9 +1,9 @@
 # rccwbgt
 
 Estimate outdoor wet bulb globe temperature (WBGT) from station observations
-using RCCD167L. One C11 kernel serves C, Python, R, JavaScript via WebAssembly,
-and Swift. The result includes psychrometric wet bulb, natural wet bulb, and
-globe temperatures in °C.
+using RCCD167L, RCCD207, or RCC-NWS. One C11 kernel serves C, Python, R,
+JavaScript via WebAssembly, and Swift. The result includes psychrometric wet
+bulb, natural wet bulb, and globe temperatures in °C.
 
 ## Native C
 
@@ -16,8 +16,18 @@ cmake --install build/native --config Release --prefix build/install
 
 Include `rccwbgt.h` and link `rccwbgt::static` or `rccwbgt::shared` after
 `find_package(rccwbgt 0.1 CONFIG REQUIRED)`. The install also supplies
-`pkg-config` metadata. The [native consumer](tests/consumer/main.c) shows a
-complete calculation using `rccwbgt_calculate_v1`.
+`pkg-config` metadata. Pass the model as the first argument in C.
+
+```c
+#include "rccwbgt.h"
+
+int main(void)
+{
+    const rccwbgt_input_v1 weather = {1710914400, 12.9716, 77.5946, 32, 40, 900, 2, 800};
+    rccwbgt_output_v1 result;
+    return rccwbgt_calculate_v1(RCCWBGT_MODEL_RCCD207, &weather, &result) != RCCWBGT_OK;
+}
+```
 
 ## Python
 
@@ -39,7 +49,7 @@ weather = Input(
 result = calculate(weather)
 assert result.status == 0
 print(result.wbgt_c)  # 28.86390554314143
-results = calculate_batch([weather, weather])
+results = calculate_batch([weather, weather], model="RCCD207")
 ```
 
 ## R
@@ -52,7 +62,7 @@ R CMD INSTALL build/r/rccwbgt_0.1.0.tar.gz
 ```r
 library(rccwbgt)
 weather <- rccwbgt_input(1710914400, 12.9716, 77.5946, 32, 40, 900, 2, 800)
-result <- calculate(weather)
+result <- calculate(weather, model = "RCC-NWS")
 stopifnot(result$status == 0L)
 result$wbgt_c
 ```
@@ -71,10 +81,13 @@ and includes TypeScript declarations. [JavaScript example](js/README.md)
 
 Add this checkout via `.package(path: "/path/to/rccwbgt")` and add
 `.product(name: "CRCCWBGT", package: "rccwbgt")` to your target dependencies.
-Import `CRCCWBGT` to use the native structs and functions directly.
+Import `CRCCWBGT` to use the native structs, model constants, and functions.
 [Swift example](tests/swift/Tests/ConsumerTests/ConsumerTests.swift)
 
 ## Model and inputs
+
+Select one model for a single observation or an entire batch. Python, R, and
+JavaScript default to `RCCD167L` and also accept `RCCD207` and `RCC-NWS`.
 
 Use UTC Unix seconds at the observation instant or averaging midpoint, station
 pressure, exposure-height wind, and global horizontal irradiance. The model

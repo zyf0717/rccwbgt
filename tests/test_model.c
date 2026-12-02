@@ -5,6 +5,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+static const rccwbgt_model models[] = {
+    RCCWBGT_MODEL_RCCD167L, RCCWBGT_MODEL_RCCD207, RCCWBGT_MODEL_RCC_NWS
+};
+
 static void check(int condition, const char *message)
 {
     if (!condition) {
@@ -30,33 +34,6 @@ static void check_result(rccwbgt_output_v1 result, const double expected[4], con
     near(result.wbgt_c, expected[3], 1e-8, name);
 }
 
-static void check_stations(const char *path)
-{
-    FILE *file = fopen(path, "r");
-    check(file != NULL, "could not open station fixtures");
-    char line[512];
-    check(fgets(line, sizeof line, file) != NULL, "missing fixture header");
-
-    int count = 0;
-    while (fgets(line, sizeof line, file)) {
-        char name[80];
-        rccwbgt_input_v1 input;
-        rccwbgt_output_v1 result;
-        double expected[4];
-        const int fields = sscanf(line, "%79[^,],%lf,%lf,%lf,%lf,%lf,%lf,%lf,%lf,%lf,%lf,%lf,%lf",
-            name, &input.timestamp_utc_s, &input.latitude_deg_north, &input.longitude_deg_east,
-            &input.air_temperature_c, &input.relative_humidity_percent, &input.pressure_hpa,
-            &input.wind_speed_m_s, &input.solar_w_m2, &expected[0], &expected[1], &expected[2],
-            &expected[3]);
-        check(fields == 13, "malformed station fixture");
-        rccwbgt_calculate_v1(&input, &result);
-        check_result(result, expected, name);
-        ++count;
-    }
-    check(!ferror(file) && count > 0, "could not read station fixtures");
-    fclose(file);
-}
-
 static void check_components(void)
 {
     /* Independent 80-digit Decimal calculations with fixed sun inputs. */
@@ -64,25 +41,57 @@ static void check_components(void)
         rccwbgt_input_v1 input;
         double cosine;
         double fraction;
-        double expected[4];
+        double expected[3][4];
     } cases[] = {
+        /* temperate_overhead */
         {{0, 0, 0, 32, 40, 900, 2, 800}, 1, 0.7,
-         {21.214906808579345, 24.069017103563692, 43.195919145284166, 28.687495801551417}},
+         {
+             {21.214906808579345, 24.069017103563692, 43.195919145284166, 28.687495801551417},
+             {21.214906808579345, 24.069017103563692, 43.371037400840098, 28.722519452662604},
+             {21.214906808579345, 23.974503892463869, 42.324071692177681, 28.446967063160244},
+         }},
+        /* humid_sixty */
         {{0, 0, 0, 34, 82, 1008, 1.2, 720}, 0.5, 0.55,
-         {31.195466572142905, 33.228970173190976, 53.127068701048164, 37.285692861443316}},
+         {
+             {31.195466572142905, 33.228970173190976, 53.127068701048164, 37.285692861443316},
+             {31.195466572142905, 33.228970173190976, 54.962829452283492, 37.652845011690381},
+             {31.195466572142905, 32.843196571319792, 53.032951523114139, 36.996827904546682},
+         }},
+        /* saturated_sixty */
         {{0, 0, 0, 20, 100, 950, 3, 500}, 0.5, 0.5,
-         {20, 21.270208836681209, 27.812698434241078, 22.451685872525062}},
+         {
+             {20.000000000000000, 21.270208836681209, 27.812698434241078, 22.451685872525062},
+             {20.000000000000000, 21.270208836681209, 28.928544552289376, 22.674855096134722},
+             {20.000000000000000, 20.741340000000000, 28.106406205977175, 22.140219241195435},
+         }},
+        /* night_zero */
         {{0, 0, 0, 27, 75, 1000, 1.5, 0}, -0.5, 0,
-         {23.506325555302381, 23.905841103470573, 31.992905598915330, 25.832669892212467}},
+         {
+             {23.506325555302381, 23.905841103470573, 31.992905598915330, 25.832669892212467},
+             {23.506325555302381, 23.905841103470573, 31.909869791580660, 25.816062730745533},
+             {23.506325555302381, 24.027878368058111, 31.909869791580660, 25.901488815956810},
+         }},
+        /* near_calm_overhead */
         {{0, 0, 0, 30, 30, 1010, 0.05, 900}, 1, 0.75,
-         {17.894114826987270, 23.091356146721421, 48.270772874050601, 28.818103877515115}},
+         {
+             {17.894114826987270, 23.091356146721421, 48.270772874050601, 28.818103877515115},
+             {17.894114826987270, 23.091356146721421, 47.422167537037824, 28.648382810112559},
+             {17.894114826987270, 21.179941229635505, 45.818333894819567, 26.989625639708767},
+         }},
+        /* cool_sixty */
         {{0, 0, 0, 8, 88, 1030, 7, 120}, 0.5, 0.2,
-         {7.0556844927762069, 7.4865942361924551, 9.1517284287222836, 7.8709616510791753}},
+         {
+             {7.0556844927762069, 7.4865942361924551, 9.1517284287222836, 7.8709616510791753},
+             {7.0556844927762069, 7.4865942361924551, 9.6384628782221188, 7.9683085409791423},
+             {7.0556844927762069, 6.9124246501572759, 9.4875773769481573, 7.5362127304997246},
+         }},
     };
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
-        rccwbgt_output_v1 result;
-        rccwbgt_from_solar(&cases[i].input, cases[i].cosine, cases[i].fraction, &result);
-        check_result(result, cases[i].expected, "fixed-sun RCCD167L reference");
+        for (size_t j = 0; j < sizeof models / sizeof models[0]; ++j) {
+            rccwbgt_output_v1 result;
+            rccwbgt_from_solar(models[j], &cases[i].input, cases[i].cosine, cases[i].fraction, &result);
+            check_result(result, cases[i].expected[j], "fixed-sun temperature");
+        }
     }
 }
 
@@ -116,18 +125,27 @@ static void check_solar(void)
     check(rccwbgt_direct_fraction(0, sun) == 0.0, "zero irradiance has zero direct fraction");
 
     const rccwbgt_input_v1 weather = {0, 0, 0, 27, 75, 1000, 0.5, 0};
-    rccwbgt_output_v1 day;
-    rccwbgt_output_v1 night;
-    rccwbgt_from_solar(&weather, cos(86.999 * degrees), 0, &day);
-    rccwbgt_from_solar(&weather, cos(87.0 * degrees), 0, &night);
-    near(night.globe_temperature_c, 31.992905598915330, 1e-8, "87 degrees belongs to night");
-    check(day.globe_temperature_c < night.globe_temperature_c, "day globe uses convection");
+    rccwbgt_output_v1 night[3];
+    for (size_t i = 0; i < sizeof models / sizeof models[0]; ++i) {
+        rccwbgt_output_v1 day;
+        rccwbgt_from_solar(models[i], &weather, cos(86.999 * degrees), 0, &day);
+        rccwbgt_from_solar(models[i], &weather, cos(87.0 * degrees), 0, &night[i]);
+        const double expected_night = models[i] == RCCWBGT_MODEL_RCCD167L
+            ? 31.992905598915330 : 31.909869791580660;
+        near(night[i].globe_temperature_c, expected_night, 1e-8, "87 degrees belongs to night");
+        check(day.globe_temperature_c < night[i].globe_temperature_c, "day globe uses convection");
 
-    rccwbgt_input_v1 faster = weather;
-    faster.wind_speed_m_s = 1.0;
-    rccwbgt_from_solar(&faster, cos(86.999 * degrees), 0, &night);
-    check(day.globe_temperature_c == night.globe_temperature_c, "globe wind floor");
-    check(day.natural_wet_bulb_c > night.natural_wet_bulb_c, "RCCNL uses actual wind");
+        rccwbgt_input_v1 faster = weather;
+        faster.wind_speed_m_s = 1.0;
+        rccwbgt_output_v1 floor;
+        rccwbgt_from_solar(models[i], &faster, cos(86.999 * degrees), 0, &floor);
+        check(day.globe_temperature_c == floor.globe_temperature_c, "globe wind floor");
+        check(day.natural_wet_bulb_c > floor.natural_wet_bulb_c, "wet bulb uses actual wind");
+    }
+    check(night[1].globe_temperature_c == night[2].globe_temperature_c,
+          "RCCD207 and RCC-NWS share the nighttime globe calculation");
+    check(night[0].natural_wet_bulb_c == night[1].natural_wet_bulb_c,
+          "RCCD167L and RCCD207 share RCCNL");
 }
 
 static void check_invalid(rccwbgt_output_v1 output, int32_t status)
@@ -137,45 +155,62 @@ static void check_invalid(rccwbgt_output_v1 output, int32_t status)
         && isnan(output.globe_temperature_c) && isnan(output.wbgt_c), "invalid outputs must be NaN");
 }
 
-static void check_api(void)
+static void check_api(rccwbgt_model model)
 {
     const rccwbgt_input_v1 valid = {1710914400, 12.9716, 77.5946, 32, 40, 900, 2, 800};
-    rccwbgt_input_v1 inputs[] = {valid, valid, valid, valid, valid, valid, valid, valid, valid, valid};
+    rccwbgt_input_v1 inputs[] = {valid, valid, valid, valid, valid, valid,
+                                valid, valid, valid, valid, valid};
     inputs[1].wind_speed_m_s = 0.0;
-    inputs[2].air_temperature_c = -237.3;
-    inputs[3].pressure_hpa = INFINITY;
-    inputs[4].relative_humidity_percent = 0.0;
-    inputs[5].solar_w_m2 = -1.0;
-    inputs[6].latitude_deg_north = NAN;
-    inputs[7].timestamp_utc_s = 7258118400.0;
-    inputs[8].solar_w_m2 = DBL_MAX;
-    inputs[9].air_temperature_c = 34.0;
+    inputs[2].wind_speed_m_s = -1.0;
+    inputs[3].air_temperature_c = -237.3;
+    inputs[4].pressure_hpa = INFINITY;
+    inputs[5].relative_humidity_percent = 0.0;
+    inputs[6].solar_w_m2 = -1.0;
+    inputs[7].latitude_deg_north = NAN;
+    inputs[8].timestamp_utc_s = 7258118400.0;
+    inputs[9].solar_w_m2 = DBL_MAX;
+    inputs[10].air_temperature_c = 34.0;
     rccwbgt_output_v1 outputs[sizeof inputs / sizeof inputs[0]];
-    check(rccwbgt_calculate_batch_v1(inputs, outputs, sizeof inputs / sizeof inputs[0])
+    check(rccwbgt_calculate_batch_v1(model, inputs, outputs, sizeof inputs / sizeof inputs[0])
         == RCCWBGT_OK, "mixed batch call");
-    for (int i = 1; i <= 7; ++i) {
+    if (model == RCCWBGT_MODEL_RCC_NWS) {
+        check(outputs[1].status == RCCWBGT_OK, "RCC-NWS accepts calm wind");
+        near(outputs[1].natural_wet_bulb_c, 24.165603892463869, 1e-8, "RCC-NWS calm wet bulb");
+    } else {
+        check_invalid(outputs[1], RCCWBGT_INVALID_INPUT);
+    }
+    for (int i = 2; i <= 8; ++i) {
         check_invalid(outputs[i], RCCWBGT_INVALID_INPUT);
     }
-    check_invalid(outputs[8], RCCWBGT_NUMERIC_ERROR);
+    check_invalid(outputs[9], RCCWBGT_NUMERIC_ERROR);
     rccwbgt_output_v1 single;
-    check(rccwbgt_calculate_v1(&valid, &single) == RCCWBGT_OK, "scalar call");
+    check(rccwbgt_calculate_v1(model, &valid, &single) == RCCWBGT_OK, "scalar call");
     const double expected[] = {single.psychrometric_wet_bulb_c, single.natural_wet_bulb_c,
                                single.globe_temperature_c, single.wbgt_c};
     check_result(outputs[0], expected, "batch/scalar parity");
-    check(outputs[9].status == RCCWBGT_OK && outputs[9].wbgt_c > single.wbgt_c, "batch order");
-    check(rccwbgt_calculate_batch_v1(NULL, NULL, 0) == RCCWBGT_OK, "empty batch");
-    check(rccwbgt_calculate_batch_v1(NULL, NULL, 1) == RCCWBGT_INVALID_ARGUMENT, "bad batch call");
-    check(rccwbgt_calculate_v1(&valid, NULL) == RCCWBGT_INVALID_ARGUMENT, "missing output");
-    check(rccwbgt_calculate_v1(NULL, &single) == RCCWBGT_INVALID_ARGUMENT, "missing input");
+    check(outputs[10].status == RCCWBGT_OK && outputs[10].wbgt_c > single.wbgt_c, "batch order");
+    check(rccwbgt_calculate_batch_v1(model, NULL, NULL, 0) == RCCWBGT_OK, "empty batch");
+    check(rccwbgt_calculate_batch_v1(model, NULL, NULL, 1) == RCCWBGT_INVALID_ARGUMENT, "bad batch call");
+    check(rccwbgt_calculate_v1(model, &valid, NULL) == RCCWBGT_INVALID_ARGUMENT, "missing output");
+    check(rccwbgt_calculate_v1(model, NULL, &single) == RCCWBGT_INVALID_ARGUMENT, "missing input");
     check_invalid(single, RCCWBGT_INVALID_ARGUMENT);
+
+    const rccwbgt_model unknown = -1;
+    check(rccwbgt_calculate_v1(unknown, &valid, &single) == RCCWBGT_INVALID_ARGUMENT, "unknown model");
+    check_invalid(single, RCCWBGT_INVALID_ARGUMENT);
+    check(rccwbgt_calculate_batch_v1(unknown, inputs, outputs, 1) == RCCWBGT_INVALID_ARGUMENT,
+          "unknown batch model");
+    check_result(outputs[0], expected, "invalid call leaves batch output intact");
+    check(rccwbgt_calculate_batch_v1(unknown, NULL, NULL, 0) == RCCWBGT_INVALID_ARGUMENT,
+          "unknown empty batch model");
 }
 
-int main(int argc, char **argv)
+int main(void)
 {
-    check(argc == 2, "expected a path to station.csv");
     check_components();
     check_solar();
-    check_stations(argv[1]);
-    check_api();
+    for (size_t i = 0; i < sizeof models / sizeof models[0]; ++i) {
+        check_api(models[i]);
+    }
     return EXIT_SUCCESS;
 }

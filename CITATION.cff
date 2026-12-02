@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "Cite this software and the RCC WP-25-001 report when using RCCD167L results."
+message: "Cite this software and the RCC WP-25-001 report when using results from this package."
 title: rccwbgt
 type: software
 version: 0.1.0

@@ -3,7 +3,7 @@
 \alias{rccwbgt_input}
 \title{Estimate outdoor wet bulb globe temperature}
 \usage{
-calculate(input)
+calculate(input, model = "RCCD167L")
 
 rccwbgt_input(timestamp_utc_s, latitude_deg_north, longitude_deg_east,
               air_temperature_c, relative_humidity_percent, pressure_hpa,
@@ -11,18 +11,19 @@ rccwbgt_input(timestamp_utc_s, latitude_deg_north, longitude_deg_east,
 }
 \arguments{
   \item{input}{Data frame with the numeric columns named below.}
+  \item{model}{One of \code{"RCCD167L"}, \code{"RCCD207"}, or \code{"RCC-NWS"}.}
   \item{timestamp_utc_s}{Unix seconds in UTC at the observation instant or averaging midpoint.}
   \item{latitude_deg_north}{Latitude in degrees north.}
   \item{longitude_deg_east}{Longitude in degrees east.}
   \item{air_temperature_c}{Dry-bulb air temperature in degrees Celsius.}
   \item{relative_humidity_percent}{Relative humidity in percent, greater than zero and at most 100.}
   \item{pressure_hpa}{Station pressure in hPa.}
-  \item{wind_speed_m_s}{Positive wind speed at exposure height in m/s.}
+  \item{wind_speed_m_s}{Wind speed at exposure height in m/s. RCC-NWS accepts zero. The other models require positive wind.}
   \item{solar_w_m2}{Global horizontal irradiance in W/m².}
 }
 \description{
 Estimates the psychrometric wet bulb, natural wet bulb, globe temperature,
-and outdoor wet bulb globe temperature with RCCD167L.
+and outdoor wet bulb globe temperature using the selected RCC model.
 }
 \value{
 \code{rccwbgt_input()} returns a data frame and recycles scalar inputs.

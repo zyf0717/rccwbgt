@@ -1,7 +1,7 @@
 {
   "name": "rccwbgt",
   "version": "0.1.0",
-  "description": "RCCD167L outdoor wet bulb globe temperature in WebAssembly",
+  "description": "RCC outdoor wet bulb globe temperature in WebAssembly",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",

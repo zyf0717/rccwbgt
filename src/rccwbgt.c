@@ -96,7 +96,7 @@ static double psychrometric_wet_bulb(double air_c, double humidity_percent,
 }
 
 /* RCCNL, RCC WP-25-001 equation 9. Wind is in m/s. */
-static double natural_wet_bulb(double air_c, double wet_c, double solar_w_m2, double wind_m_s)
+static double rccnl_wet_bulb(double air_c, double wet_c, double solar_w_m2, double wind_m_s)
 {
     const double depression = air_c - wet_c;
     const double forcing = -3e-6 * solar_w_m2 * solar_w_m2
@@ -104,9 +104,17 @@ static double natural_wet_bulb(double air_c, double wet_c, double solar_w_m2, do
     return wet_c + forcing / pow(wind_m_s, 0.15) - 0.0443;
 }
 
-/* Dim167L, RCC WP-25-001 equations 3–4. This linearization uses Celsius. */
-static double globe_temperature(double air_c, double vapor_hpa, double solar_w_m2,
-                                double wind_m_s, double cosine_zenith, double direct_fraction)
+/* RCC-NWS, RCC WP-25-001 equation 8. Wind is in m/s. */
+static double nws_wet_bulb(double air_c, double wet_c, double solar_w_m2, double wind_m_s)
+{
+    return wet_c + 0.001651 * solar_w_m2 - 0.09555 * wind_m_s
+        + 0.13235 * (air_c - wet_c) + 0.20249;
+}
+
+/* Dimiceli globe linearization, RCC WP-25-001 equations 3–4 and Table 5. */
+static double globe_temperature(rccwbgt_model model, double air_c, double vapor_hpa,
+                                double solar_w_m2, double wind_m_s,
+                                double cosine_zenith, double direct_fraction)
 {
     const double sigma = 5.67e-8;
     const double air_emissivity = 0.575 * pow(vapor_hpa, 1.0 / 7.0);
@@ -114,14 +122,27 @@ static double globe_temperature(double air_c, double vapor_hpa, double solar_w_m
     const double surface_albedo = 0.2;
     const double direct_gain = direct_fraction == 0.0
         ? 0.0 : direct_fraction / (4.0 * sigma * cosine_zenith);
-    const double diffuse_gain = (1.0 - direct_fraction + surface_albedo) / (2.0 * sigma);
-    const double longwave = 0.5 * (1.0 + air_emissivity) * pow(air_c, 4.0);
+    const double diffuse_fraction = 1.0 - direct_fraction;
+    const double air_c_fourth = pow(air_c, 4.0);
+    double diffuse_gain;
+    double longwave;
+    double h_day;
+    if (model == RCCWBGT_MODEL_RCCD167L) {
+        /* Equation 4 replaces the diffuse and longwave terms of equation 3. */
+        diffuse_gain = (diffuse_fraction + surface_albedo) / (2.0 * sigma);
+        longwave = 0.5 * (1.0 + air_emissivity) * air_c_fourth;
+        h_day = 0.167;
+    } else {
+        diffuse_gain = (1.0 + surface_albedo) * diffuse_fraction / sigma;
+        longwave = air_emissivity * air_c_fourth;
+        h_day = model == RCCWBGT_MODEL_RCCD207 ? 0.207 : 0.228;
+    }
     const double radiative_gain = solar_w_m2 * (direct_gain + diffuse_gain) + longwave;
 
     double convection = 0.0;
     if (cosine_zenith > cos(87.0 * radians_per_degree)) {
         const double wind_m_h = fmax(1.0, wind_m_s) * 3600.0;
-        convection = 0.167 * pow(wind_m_h, 0.58) / (globe_emissivity * sigma);
+        convection = h_day * pow(wind_m_h, 0.58) / (globe_emissivity * sigma);
     }
     return (radiative_gain + convection * air_c + 7680000.0) / (convection + 256000.0);
 }
@@ -132,7 +153,7 @@ static int32_t fail(rccwbgt_output_v1 *output, int32_t status)
     return status;
 }
 
-int32_t rccwbgt_from_solar(const rccwbgt_input_v1 *input,
+int32_t rccwbgt_from_solar(rccwbgt_model model, const rccwbgt_input_v1 *input,
                           double cosine_zenith, double direct_fraction,
                           rccwbgt_output_v1 *output)
 {
@@ -140,9 +161,10 @@ int32_t rccwbgt_from_solar(const rccwbgt_input_v1 *input,
     const double vapor_hpa = vapor_pressure(air_c, input->relative_humidity_percent);
     const double wet_c = psychrometric_wet_bulb(air_c, input->relative_humidity_percent,
                                                input->pressure_hpa, vapor_hpa);
-    const double natural_c = natural_wet_bulb(air_c, wet_c, input->solar_w_m2,
-                                               input->wind_speed_m_s);
-    const double globe_c = globe_temperature(air_c, vapor_hpa, input->solar_w_m2,
+    const double natural_c = model == RCCWBGT_MODEL_RCC_NWS
+        ? nws_wet_bulb(air_c, wet_c, input->solar_w_m2, input->wind_speed_m_s)
+        : rccnl_wet_bulb(air_c, wet_c, input->solar_w_m2, input->wind_speed_m_s);
+    const double globe_c = globe_temperature(model, air_c, vapor_hpa, input->solar_w_m2,
                                              input->wind_speed_m_s, cosine_zenith, direct_fraction);
     /* RCC WP-25-001 equation 1 and Table 5. */
     const double wbgt_c = 0.1 * air_c + 0.2 * globe_c + 0.7 * natural_c;
@@ -153,8 +175,17 @@ int32_t rccwbgt_from_solar(const rccwbgt_input_v1 *input,
     return RCCWBGT_OK;
 }
 
-static int valid_input(const rccwbgt_input_v1 *input)
+static int valid_model(rccwbgt_model model)
 {
+    return model == RCCWBGT_MODEL_RCCD167L || model == RCCWBGT_MODEL_RCCD207
+        || model == RCCWBGT_MODEL_RCC_NWS;
+}
+
+static int valid_input(rccwbgt_model model, const rccwbgt_input_v1 *input)
+{
+    const double wind_m_s = input->wind_speed_m_s;
+    const int valid_wind = isfinite(wind_m_s)
+        && (model == RCCWBGT_MODEL_RCC_NWS ? wind_m_s >= 0.0 : wind_m_s > 0.0);
     /* The USNO approximation covers 1800–2199. Range checks also reject NaNs. */
     return input->timestamp_utc_s >= -5364662400.0 && input->timestamp_utc_s < 7258118400.0
         && fabs(input->latitude_deg_north) <= 90.0
@@ -162,34 +193,41 @@ static int valid_input(const rccwbgt_input_v1 *input)
         && isfinite(input->air_temperature_c) && input->air_temperature_c > -237.3
         && input->relative_humidity_percent > 0.0 && input->relative_humidity_percent <= 100.0
         && isfinite(input->pressure_hpa) && input->pressure_hpa > 0.0
-        && isfinite(input->wind_speed_m_s) && input->wind_speed_m_s > 0.0
+        && valid_wind
         && isfinite(input->solar_w_m2) && input->solar_w_m2 >= 0.0;
 }
 
-int32_t rccwbgt_calculate_v1(const rccwbgt_input_v1 *input, rccwbgt_output_v1 *output)
+static int32_t calculate_row(rccwbgt_model model, const rccwbgt_input_v1 *input,
+                             rccwbgt_output_v1 *output)
 {
-    if (output == NULL) {
-        return RCCWBGT_INVALID_ARGUMENT;
-    }
-    if (input == NULL) {
-        return fail(output, RCCWBGT_INVALID_ARGUMENT);
-    }
-    if (!valid_input(input)) {
+    if (!valid_input(model, input)) {
         return fail(output, RCCWBGT_INVALID_INPUT);
     }
     const rccwbgt_solar_position sun = rccwbgt_sun(input);
     const double direct_fraction = rccwbgt_direct_fraction(input->solar_w_m2, sun);
-    return rccwbgt_from_solar(input, sun.cosine_zenith, direct_fraction, output);
+    return rccwbgt_from_solar(model, input, sun.cosine_zenith, direct_fraction, output);
+}
+
+int32_t rccwbgt_calculate_v1(
+    rccwbgt_model model, const rccwbgt_input_v1 *input, rccwbgt_output_v1 *output)
+{
+    if (output == NULL) {
+        return RCCWBGT_INVALID_ARGUMENT;
+    }
+    if (input == NULL || !valid_model(model)) {
+        return fail(output, RCCWBGT_INVALID_ARGUMENT);
+    }
+    return calculate_row(model, input, output);
 }
 
 int32_t rccwbgt_calculate_batch_v1(
-    const rccwbgt_input_v1 *inputs, rccwbgt_output_v1 *outputs, size_t count)
+    rccwbgt_model model, const rccwbgt_input_v1 *inputs, rccwbgt_output_v1 *outputs, size_t count)
 {
-    if (count > 0 && (inputs == NULL || outputs == NULL)) {
+    if (!valid_model(model) || (count > 0 && (inputs == NULL || outputs == NULL))) {
         return RCCWBGT_INVALID_ARGUMENT;
     }
     for (size_t i = 0; i < count; ++i) {
-        rccwbgt_calculate_v1(&inputs[i], &outputs[i]);
+        calculate_row(model, &inputs[i], &outputs[i]);
     }
     return RCCWBGT_OK;
 }

@@ -5,7 +5,7 @@ build-backend = "scikit_build_core.build"
 [project]
 name = "rccwbgt"
 version = "0.1.0"
-description = "RCCD167L outdoor wet bulb globe temperature from station observations"
+description = "RCC outdoor wet bulb globe temperature from station observations"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"

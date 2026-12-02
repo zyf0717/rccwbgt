@@ -17,9 +17,11 @@ export interface Result {
   wbgt_c: number;
 }
 
+export type Model = 'RCCD167L' | 'RCCD207' | 'RCC-NWS';
+
 export interface RCCWBGT {
-  calculate(input: Input): Result;
-  calculate_batch(inputs: Iterable<Input>): Result[];
+  calculate(input: Input, model?: Model): Result;
+  calculate_batch(inputs: Iterable<Input>, model?: Model): Result[];
 }
 
 export function createRCCWBGT(): Promise<RCCWBGT>;

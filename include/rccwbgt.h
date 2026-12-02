@@ -28,6 +28,14 @@ enum {
     RCCWBGT_NUMERIC_ERROR = 3
 };
 
+/* Fixed-width model selector for the v1 ABI. */
+typedef int32_t rccwbgt_model;
+enum {
+    RCCWBGT_MODEL_RCCD167L = 0,
+    RCCWBGT_MODEL_RCCD207 = 1,
+    RCCWBGT_MODEL_RCC_NWS = 2
+};
+
 typedef struct {
     double timestamp_utc_s;
     double latitude_deg_north;
@@ -47,14 +55,16 @@ typedef struct {
     double wbgt_c;
 } rccwbgt_output_v1;
 
-/* Returns the row status. A null pointer returns RCCWBGT_INVALID_ARGUMENT. */
+/* A null pointer or unknown model returns RCCWBGT_INVALID_ARGUMENT.
+ * Otherwise the return value and output status report the observation status. */
 RCCWBGT_API int32_t rccwbgt_calculate_v1(
-    const rccwbgt_input_v1 *input, rccwbgt_output_v1 *output);
+    rccwbgt_model model, const rccwbgt_input_v1 *input, rccwbgt_output_v1 *output);
 
 /* Returns call status. Each output carries its own row status. The arrays
- * must each hold count records and must not overlap. Zero count permits nulls. */
+ * must each hold count records and must not overlap. A zero count permits
+ * null arrays. Every call requires a valid model. */
 RCCWBGT_API int32_t rccwbgt_calculate_batch_v1(
-    const rccwbgt_input_v1 *inputs, rccwbgt_output_v1 *outputs, size_t count);
+    rccwbgt_model model, const rccwbgt_input_v1 *inputs, rccwbgt_output_v1 *outputs, size_t count);
 
 #ifdef __cplusplus
 }

@@ -59,7 +59,7 @@ jobs:
           export PKG_CONFIG_PATH="$PWD/build/install/lib/pkgconfig"
           read -r -a flags <<< "$(pkg-config --cflags --libs --static rccwbgt)"
           "$CC" tests/consumer/main.c "${flags[@]}" -o build/pkg-config-consumer
-          LD_LIBRARY_PATH="$PWD/build/install/lib" build/pkg-config-consumer
+          LD_LIBRARY_PATH="$PWD/build/install/lib" build/pkg-config-consumer tests/station.csv
       - name: Archive the native install
         working-directory: build/install
         run: cmake -E tar czf ../rccwbgt-native.tar.gz .

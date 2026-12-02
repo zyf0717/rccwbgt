@@ -3,7 +3,7 @@ libdir=${prefix}/@CMAKE_INSTALL_LIBDIR@
 includedir=${prefix}/@CMAKE_INSTALL_INCLUDEDIR@
 
 Name: rccwbgt
-Description: RCCD167L wet bulb globe temperature
+Description: RCC wet bulb globe temperature
 Version: @PROJECT_VERSION@
 Libs: -L${libdir} -lrccwbgt
 Libs.private: @rccwbgt_private_libs@

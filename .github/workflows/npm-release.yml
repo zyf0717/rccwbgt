@@ -1,12 +1,9 @@
 name: npm release
 
 on:
+  push:
+    tags: ['v*']
   workflow_dispatch:
-    inputs:
-      stage:
-        description: Stage the tested tarball on npm. Select the shared annotated release tag.
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -25,25 +22,20 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Check release metadata
-        env:
-          STAGE_REQUESTED: ${{ inputs.stage }}
         run: |
           python3 scripts/check_versions.py
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             test "$(git cat-file -t "$GITHUB_REF")" = tag
             git merge-base --is-ancestor HEAD refs/remotes/origin/main
-          elif [[ "$STAGE_REQUESTED" == true ]]; then
-            echo "Select the shared release tag to stage a package." >&2
-            exit 1
           fi
 
   wasm:
     needs: release-tag
     uses: ./.github/workflows/wasm.yml
 
-  stage:
-    name: Stage the tested tarball on npm
-    if: inputs.stage && github.ref_type == 'tag' && github.repository == 'zyf0717/rccwbgt'
+  publish:
+    name: Publish the tested tarball to npm
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'zyf0717/rccwbgt'
     needs: wasm
     runs-on: ubuntu-24.04
     environment:
@@ -56,11 +48,13 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '24.19.0'
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
       - uses: actions/download-artifact@v8
         with:
           name: npm-package
           path: npm-package
-      - name: Stage with Trusted Publishing and provenance
+      - name: Publish with Trusted Publishing and provenance
         working-directory: npm-package
         run: |
           version="${GITHUB_REF_NAME#v}"
@@ -70,5 +64,5 @@ jobs:
             jq -e --arg version "$version" '
               .name == "rccwbgt" and .version == $version and
               .repository.url == "git+https://github.com/zyf0717/rccwbgt.git"'
-          npm stage publish "./$tarball" --registry https://registry.npmjs.org \
-            --access public --tag latest --provenance
+          npm publish "./$tarball" --registry https://registry.npmjs.org \
+            --ignore-scripts --access public --tag latest --provenance

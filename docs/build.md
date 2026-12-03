@@ -12,7 +12,7 @@ python -m pip install .
 
 ```sh
 python scripts/build_r.py build/r
-R CMD INSTALL build/r/rccwbgt_0.1.0.tar.gz
+R CMD INSTALL build/r/rccwbgt_0.1.1.tar.gz
 ```
 
 ## JavaScript and TypeScript

@@ -1,7 +1,25 @@
 {
   "name": "rccwbgt",
-  "version": "0.1.0",
-  "description": "RCC outdoor wet bulb globe temperature in WebAssembly",
+  "version": "0.1.1",
+  "description": "Outdoor wet-bulb globe temperature (WBGT) using RCCD167L, RCCD207 and RCC-NWS, with a C kernel compiled to WebAssembly for JavaScript and TypeScript.",
+  "keywords": [
+    "wbgt",
+    "wet-bulb-globe-temperature",
+    "wet-bulb-temperature",
+    "heat-stress",
+    "heat-strain",
+    "occupational-heat-stress",
+    "occupational-safety",
+    "meteorology",
+    "biometeorology",
+    "thermal-comfort",
+    "webassembly",
+    "wasm",
+    "scientific-computing",
+    "rccd167l",
+    "rccd207",
+    "rcc-nws"
+  ],
   "license": "Apache-2.0",
   "repository": {
     "type": "git",

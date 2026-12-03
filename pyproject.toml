@@ -4,8 +4,24 @@ build-backend = "scikit_build_core.build"
 
 [project]
 name = "rccwbgt"
-version = "0.1.0"
+version = "0.1.1"
 description = "RCC outdoor wet bulb globe temperature from station observations"
+keywords = [
+    "wbgt",
+    "wet-bulb-globe-temperature",
+    "wet-bulb-temperature",
+    "heat-stress",
+    "heat-strain",
+    "occupational-heat-stress",
+    "occupational-safety",
+    "meteorology",
+    "biometeorology",
+    "thermal-comfort",
+    "scientific-computing",
+    "rccd167l",
+    "rccd207",
+    "rcc-nws",
+]
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"

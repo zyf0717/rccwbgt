@@ -85,7 +85,7 @@ submission normally reports a `New submission` NOTE. Review any other
 diagnostics and explain outstanding notes on the submission form.
 
 ```sh
-R CMD check --as-cran rccwbgt_0.1.0.tar.gz
+R CMD check --as-cran rccwbgt_0.1.1.tar.gz
 ```
 
 The maintainer uploads the source archive through the CRAN submission form

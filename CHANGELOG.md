@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1
+
+- Verify the psychrometric wet-bulb temperature in all three models against
+  RCC WP-25-001 Appendix B at 21,571 combinations of air temperature, relative
+  humidity, and station pressure, using an absolute tolerance of 1e-8 °C.
+- Expand npm and PyPI package keywords and clarify the npm description.
+- Clarify the R package description and link the PyPI and npm packages.
+
 ## 0.1.0
 
 - Implement RCCD167L, RCCD207, and RCC-NWS from RCC WP-25-001 with a double-precision C kernel.

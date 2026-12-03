@@ -34,6 +34,41 @@ static void check_result(rccwbgt_output_v1 result, const double expected[4], con
     near(result.wbgt_c, expected[3], 1e-8, name);
 }
 
+static void check_appendix_b(const char *path)
+{
+    FILE *file = fopen(path, "r");
+    check(file != NULL, "cannot open Appendix B fixture");
+    char line[256];
+    check(fgets(line, sizeof line, file) != NULL, "missing Appendix B header");
+
+    unsigned rows = 0;
+    double max_error = 0.0;
+    while (fgets(line, sizeof line, file)) {
+        rccwbgt_input_v1 input = {.wind_speed_m_s = 2.0};
+        double expected;
+        check(sscanf(line, "%lf,%lf,%lf,%lf", &input.air_temperature_c,
+                     &input.relative_humidity_percent, &input.pressure_hpa, &expected) == 4,
+              "invalid Appendix B fixture row");
+        ++rows;
+        for (size_t i = 0; i < sizeof models / sizeof models[0]; ++i) {
+            rccwbgt_output_v1 result;
+            int status = rccwbgt_calculate_v1(models[i], &input, &result);
+            double error = fabs(result.psychrometric_wet_bulb_c - expected);
+            if (status != RCCWBGT_OK || !(error <= 1e-8)) {
+                fprintf(stderr, "Appendix B row %u, model %d (%.17g C, %.17g %%RH, %.17g hPa): "
+                        "status %d, got %.17g C, expected %.17g C\n", rows, (int)models[i],
+                        input.air_temperature_c, input.relative_humidity_percent,
+                        input.pressure_hpa, status, result.psychrometric_wet_bulb_c, expected);
+                exit(EXIT_FAILURE);
+            }
+            max_error = fmax(max_error, error);
+        }
+    }
+    check(rows == 21571 && !ferror(file), "incomplete Appendix B sweep");
+    fclose(file);
+    printf("Appendix B: %u cases, maximum absolute error %.3g C\n", rows, max_error);
+}
+
 static void check_components(void)
 {
     /* Independent 80-digit Decimal calculations with fixed sun inputs. */
@@ -226,8 +261,13 @@ static void check_api(rccwbgt_model model)
           "unknown empty batch model");
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    if (argc == 2) {
+        check_appendix_b(argv[1]);
+        return EXIT_SUCCESS;
+    }
+    check(argc == 1, "expected at most one fixture path");
     check_components();
     check_solar();
     for (size_t i = 0; i < sizeof models / sizeof models[0]; ++i) {

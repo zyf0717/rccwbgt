@@ -12,7 +12,7 @@ python -m pip install .
 
 ```sh
 python scripts/build_r.py build/r
-R CMD INSTALL build/r/rccwbgt_0.1.0.tar.gz
+R CMD INSTALL build/r/rccwbgt_0.1.1.tar.gz
 ```
 
 ## JavaScript and TypeScript
@@ -34,6 +34,9 @@ Import `CRCCWBGT` to use the native structs, model constants, and functions.
 [Swift example](../tests/swift/Tests/ConsumerTests/ConsumerTests.swift)
 
 ## Native C
+
+The native test suite uses Python 3.10 or newer to generate its Appendix B
+reference cases. Pass `-DBUILD_TESTING=OFF` to build just the libraries.
 
 ```sh
 cmake -S . -B build/native -DCMAKE_BUILD_TYPE=Release

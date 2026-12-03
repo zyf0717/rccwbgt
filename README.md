@@ -43,6 +43,36 @@ assert result.status == 0
 print(result.wbgt_c)  # about 28.86 °C
 ```
 
+### NumPy arrays
+
+Install the optional NumPy extra from a source checkout with
+`python -m pip install '.[numpy]'`. Pass every `Input` field by name as a
+real-valued scalar or a broadcastable array.
+
+```python
+from dataclasses import asdict
+
+import numpy as np
+from rccwbgt.numpy import calculate_batch
+
+columns = asdict(weather)
+columns["air_temperature_c"] = np.array([31.0, 32.0, 33.0])
+results = calculate_batch(**columns, model="RCCD167L")
+print(results["wbgt_c"], results["status"])
+```
+
+The structured result has the broadcast shape and the `Result` fields, with
+`int32` status and `float64` temperatures. Both batch APIs use the same C solver.
+Missing observations can be marked with `NaN` in any input field. Failed rows
+carry a nonzero status and `NaN` temperatures.
+
+Starting from preloaded NumPy columns, the array API was 11.1–11.4× faster than
+building `Input` records and returning `Result` objects. Status and all four
+temperatures matched bit for bit. Each model's seven station fixtures were
+repeated 5,000 times for 35,000 rows per batch. Times were medians of nine runs
+per path, pinned to CPU 0 of an Intel Core i9-13900HK on Linux, using CPython
+3.14.7, NumPy 2.5.5, and a GCC 15.2.0 build. [Station fixtures](tests/station.csv)
+
 ## R
 
 Install the published package. [R-universe](https://zyf0717.r-universe.dev/rccwbgt)

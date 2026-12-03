@@ -30,7 +30,8 @@ packaging changes, build and test the affected package.
 [Source build instructions](docs/build.md)
 
 - Install the Python package in a clean environment and run
-  `python tests/test_python.py`.
+  `python tests/test_python.py`. Install `.[numpy]` and run
+  `python tests/test_numpy.py` to check the NumPy batch API.
 - Build the R source tarball and run `R CMD check --no-manual` on it.
 - Pack and install the JavaScript tarball in a clean consumer, then run
   `node js/tests/installed.mjs <consumer-directory>` with Chromium installed

@@ -1,29 +1,44 @@
 # rccwbgt
 
-Estimate outdoor wet bulb globe temperature (WBGT) from station observations
-using RCCD167L, RCCD207, or RCC-NWS. One C11 kernel serves Python, R,
-JavaScript via WebAssembly, SwiftPM, and native C. The result includes
-psychrometric wet bulb, natural wet bulb, and globe temperatures in °C.
+[![PyPI](https://img.shields.io/pypi/v/rccwbgt.svg)](https://pypi.org/project/rccwbgt/)
+[![R-universe](https://zyf0717.r-universe.dev/rccwbgt/badges/version)](https://zyf0717.r-universe.dev/rccwbgt)
+[![npm](https://img.shields.io/npm/v/rccwbgt.svg)](https://www.npmjs.com/package/rccwbgt)
+
+`rccwbgt` estimates outdoor wet-bulb globe temperature (WBGT) from weather
+station observations using RCCD167L, RCCD207, or RCC-NWS. One C11 kernel with a
+versioned ABI serves native C, Python, R, JavaScript through WebAssembly, and
+SwiftPM.
 
 Like [`lwbgt`](https://github.com/zyf0717/lwbgt), `rccwbgt` was built to make
 outdoor WBGT calculations reproducible across languages and to reduce the risk
 that implementation differences affect downstream analyses and decisions
 ([Zheng et al., 2026](https://doi.org/10.31223/X50V5X)).
 
-## Model and inputs
+## Validation and performance
 
-The examples use the default model, `RCCD167L`. To select `RCCD207` or
-`RCC-NWS`, pass `model` by name in Python and R or as the second argument
-in JavaScript.
+All three models match the Appendix B psychrometric wet-bulb reference within
+`1e-8 °C` across 21,571 input combinations. Separate station and fixed-sun
+tests compare all four output temperatures against independent
+calculations. [Numerical validation](docs/model.md#numerical-validation)
 
-Use UTC Unix seconds at the observation instant or averaging midpoint, station
-pressure, exposure-height wind, and global horizontal irradiance. The model
-reference documents units, status codes, the solar calculation, and the
-twilight behavior. [Model and ABI reference](docs/model.md)
+The Python NumPy API packs columns for the shared C batch solver and returns
+a structured array. [Python NumPy benchmark](docs/benchmarks.md)
+
+## Input assumptions
+
+| Field | Required observation |
+| --- | --- |
+| `timestamp_utc_s` | UTC Unix seconds at the observation instant or averaging midpoint. |
+| `pressure_hpa` | Station pressure in hPa. |
+| `wind_speed_m_s` | Wind speed at exposure height in m/s. |
+| `solar_w_m2` | Global horizontal irradiance in W/m². |
+
+Python, R, and JavaScript default to `RCCD167L`. Select `RCCD207` or `RCC-NWS`
+with the `model` argument in Python and R or the second argument in JavaScript.
+In C and Swift, pass the corresponding model constant as the first argument.
+[Model and input contract](docs/model.md)
 
 ## Python
-
-Install the published package. [PyPI](https://pypi.org/project/rccwbgt/)
 
 ```sh
 python -m pip install rccwbgt
@@ -42,11 +57,15 @@ weather = Input(
     wind_speed_m_s=2.0,
     solar_w_m2=800.0,
 )
-# Replace "RCCD167L" with "RCCD207" or "RCC-NWS".
-result = calculate(weather, model="RCCD167L")
+
+result = calculate(weather)
 assert result.status == 0
-print(result.wbgt_c)  # about 28.86 °C
+print(result.wbgt_c)
 ```
+
+`Input` and `Result` are immutable records. `calculate_batch()` accepts an
+iterable of `Input` records and returns results in input order.
+[Fields, units, and status codes](docs/model.md#abi-and-status-codes)
 
 ### NumPy arrays
 
@@ -61,7 +80,7 @@ from rccwbgt.numpy import calculate_batch
 
 columns = asdict(weather)
 columns["air_temperature_c"] = np.array([31.0, 32.0, 33.0])
-results = calculate_batch(**columns, model="RCCD167L")
+results = calculate_batch(**columns)
 print(results["wbgt_c"], results["status"])
 ```
 
@@ -70,16 +89,13 @@ The structured result has the broadcast shape and the `Result` fields, with
 Missing observations can be marked with `NaN` in any input field. Failed rows
 carry a nonzero status and `NaN` temperatures.
 
-Starting from preloaded NumPy columns, the array API was 11.1–11.4× faster than
-building `Input` records and returning `Result` objects. Status and all four
-temperatures matched bit for bit. Each model's seven station fixtures were
-repeated 5,000 times for 35,000 rows per batch. Times were medians of nine runs
-per path, pinned to CPU 0 of an Intel Core i9-13900HK on Linux, using CPython
-3.14.7, NumPy 2.5.5, and a GCC 15.2.0 build. [Station fixtures](tests/station.csv)
+On the 35,000-row benchmark, the NumPy API delivered 11.1–11.4× the throughput
+of building `Input` records from the same columns. Status and all four
+temperatures matched bit for bit. [Benchmark details](docs/benchmarks.md)
 
 ## R
 
-Install the published package. [R-universe](https://zyf0717.r-universe.dev/rccwbgt)
+Install from R-universe.
 
 ```r
 install.packages("rccwbgt", repos = "https://zyf0717.r-universe.dev")
@@ -87,11 +103,21 @@ install.packages("rccwbgt", repos = "https://zyf0717.r-universe.dev")
 
 ```r
 library(rccwbgt)
-weather <- rccwbgt_input(1710914400, 12.9716, 77.5946, 32, 40, 900, 2, 800)
-# Replace "RCCD167L" with "RCCD207" or "RCC-NWS".
-result <- calculate(weather, model = "RCCD167L")
+
+weather <- rccwbgt_input(
+    timestamp_utc_s = 1710914400,
+    latitude_deg_north = 12.9716,
+    longitude_deg_east = 77.5946,
+    air_temperature_c = 32,
+    relative_humidity_percent = 40,
+    pressure_hpa = 900,
+    wind_speed_m_s = 2,
+    solar_w_m2 = 800
+)
+
+result <- calculate(weather)
 stopifnot(result$status == 0L)
-result$wbgt_c
+print(result$wbgt_c)
 ```
 
 `rccwbgt_input()` accepts vectors and recycles scalars. `calculate()` accepts
@@ -99,7 +125,7 @@ a data frame with the weather columns and returns one result per row.
 
 ## JavaScript and TypeScript
 
-Install the published package. [npm](https://www.npmjs.com/package/rccwbgt)
+Install from npm.
 
 ```sh
 npm install rccwbgt
@@ -121,9 +147,8 @@ const weather = {
   wind_speed_m_s: 2,
   solar_w_m2: 800,
 };
-// Replace 'RCCD167L' with 'RCCD207' or 'RCC-NWS'.
-const result = rcc.calculate(weather, 'RCCD167L');
-console.log(result.status, result.wbgt_c);
+const { status, wbgt_c } = rcc.calculate(weather);
+console.log(status, wbgt_c);
 ```
 
 The ES module embeds WebAssembly and includes TypeScript declarations.
@@ -170,8 +195,11 @@ var result = rccwbgt_output_v1()
 let model = rccwbgt_model(RCCWBGT_MODEL_RCCD167L)
 let status = rccwbgt_calculate_v1(model, &weather, &result)
 precondition(status == Int32(RCCWBGT_OK))
-print(result.wbgt_c)  // about 28.86 °C
+print(result.wbgt_c)
 ```
+
+`CRCCWBGT` exposes the C structs and functions directly.
+[SwiftPM source setup](docs/build.md#swiftpm)
 
 ## Native C
 
@@ -212,7 +240,13 @@ int main(void)
 }
 ```
 
-[Source builds](docs/build.md) · [Contributing](CONTRIBUTING.md) ·
-[Release guide](docs/RELEASING.md)
+## Documentation
+
+The model reference covers input units, status codes, and numerical validation.
+The build guide covers each binding and the native library.
+[Model and ABI reference](docs/model.md) · [Source builds](docs/build.md)
+
+[Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) ·
+[Releasing](docs/RELEASING.md)
 
 Licensed under Apache-2.0. [License](LICENSE) · [Citation](CITATION.cff)

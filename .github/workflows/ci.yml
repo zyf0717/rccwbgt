@@ -81,8 +81,10 @@ jobs:
         run: |
           python -m pip install build
           python -m build --outdir build/python
-          python -m pip install build/python/*.whl
+          wheels=(build/python/*.whl)
+          python -m pip install "${wheels[0]}[numpy]"
           python tests/test_python.py
+          python tests/test_numpy.py
       - uses: actions/upload-artifact@v7
         if: ${{ !inputs.release && (matrix.cc != 'clang' || runner.os == 'macOS') }}
         with:

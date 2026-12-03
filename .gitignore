@@ -1,5 +1,6 @@
 /build/
 /build-*/
+appendix_b.csv
 /dist/
 /*.Rcheck/
 /rccwbgt_*.tar.gz

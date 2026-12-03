@@ -98,6 +98,14 @@ pointers. Each call uses caller-owned input and output buffers.
 
 ## Numerical validation
 
+The native suite checks the psychrometric wet bulb for all three models
+against the published `TwNatlWS` routine on 21,571 distinct combinations
+of air temperature, relative humidity, and station pressure. The absolute
+tolerance is 1e-8 °C. Inputs cover the lwbgt baseline and a grid extending
+from very dry air to saturation.
+[Sweep inputs and reproduction instructions](../tests/APPENDIX_B.md) ·
+[RCC WP-25-001, Appendix B](https://econet.climate.ncsu.edu/wp-content/uploads/2025/07/WP-25-001_FINAL.pdf#page=37)
+
 The fixed-sun test values use the independent 80-digit Decimal reference
 calculation from HeatStressPy, with the Equation 3 coefficient set to 0.207
 for RCCD207. The UTC station fixtures combine those reference equations

@@ -35,6 +35,9 @@ Import `CRCCWBGT` to use the native structs, model constants, and functions.
 
 ## Native C
 
+The native test suite uses Python 3.10 or newer to generate its Appendix B
+reference cases. Pass `-DBUILD_TESTING=OFF` to build just the libraries.
+
 ```sh
 cmake -S . -B build/native -DCMAKE_BUILD_TYPE=Release
 cmake --build build/native --config Release

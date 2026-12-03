@@ -70,11 +70,18 @@ install(FILES $<TARGET_FILE:rccwbgt_shared> DESTINATION rccwbgt
     COMPONENT python EXCLUDE_FROM_ALL)
 
 if(BUILD_TESTING)
+    find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
     add_executable(rccwbgt_test tests/test_model.c)
     target_include_directories(rccwbgt_test PRIVATE src)
     target_link_libraries(rccwbgt_test PRIVATE rccwbgt::static)
     rccwbgt_configure_target(rccwbgt_test)
     add_test(NAME model COMMAND rccwbgt_test)
+    set(appendix_b_csv "${CMAKE_CURRENT_BINARY_DIR}/appendix_b.csv")
+    add_test(NAME generate_appendix_b COMMAND Python3::Interpreter
+        "${PROJECT_SOURCE_DIR}/tests/generate_appendix_b.py" "${appendix_b_csv}")
+    set_tests_properties(generate_appendix_b PROPERTIES FIXTURES_SETUP appendix_b_data)
+    add_test(NAME appendix_b COMMAND rccwbgt_test "${appendix_b_csv}")
+    set_tests_properties(appendix_b PROPERTIES FIXTURES_REQUIRED appendix_b_data)
 
     add_executable(rccwbgt_station_test tests/consumer/main.c)
     target_link_libraries(rccwbgt_station_test PRIVATE rccwbgt::static)

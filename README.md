@@ -129,8 +129,90 @@ console.log(result.status, result.wbgt_c);
 The ES module embeds WebAssembly and includes TypeScript declarations.
 [JavaScript API](js/README.md)
 
-[Source builds](docs/build.md) · [SwiftPM](docs/build.md#swiftpm) ·
-[Native C](docs/build.md#native-c) · [Contributing](CONTRIBUTING.md) ·
+## SwiftPM
+
+Add the `CRCCWBGT` product to your target in `Package.swift`.
+
+```swift
+// swift-tools-version: 5.9
+import PackageDescription
+
+let package = Package(
+    name: "WeatherService",
+    dependencies: [
+        .package(url: "https://github.com/zyf0717/rccwbgt.git", from: "0.1.1"),
+    ],
+    targets: [
+        .executableTarget(
+            name: "WeatherService",
+            dependencies: [.product(name: "CRCCWBGT", package: "rccwbgt")]
+        ),
+    ]
+)
+```
+
+Create `Sources/WeatherService/main.swift` and run `swift run WeatherService`.
+
+```swift
+import CRCCWBGT
+
+var weather = rccwbgt_input_v1(
+    timestamp_utc_s: 1710914400,
+    latitude_deg_north: 12.9716,
+    longitude_deg_east: 77.5946,
+    air_temperature_c: 32,
+    relative_humidity_percent: 40,
+    pressure_hpa: 900,
+    wind_speed_m_s: 2,
+    solar_w_m2: 800
+)
+var result = rccwbgt_output_v1()
+let model = rccwbgt_model(RCCWBGT_MODEL_RCCD167L)
+let status = rccwbgt_calculate_v1(model, &weather, &result)
+precondition(status == Int32(RCCWBGT_OK))
+print(result.wbgt_c)  // about 28.86 °C
+```
+
+## Native C
+
+Build and install the libraries from the repository root.
+
+```sh
+cmake -S . -B build/native -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+cmake --build build/native --config Release --parallel
+cmake --install build/native --config Release --prefix build/install
+```
+
+Set `CMAKE_PREFIX_PATH` to the install prefix when configuring your consumer.
+Use `find_package(rccwbgt 0.1 CONFIG REQUIRED)` and link your target to
+`rccwbgt::static` or `rccwbgt::shared`.
+
+```c
+#include <stdio.h>
+#include <rccwbgt.h>
+
+int main(void)
+{
+    const rccwbgt_input_v1 weather = {
+        .timestamp_utc_s = 1710914400,
+        .latitude_deg_north = 12.9716,
+        .longitude_deg_east = 77.5946,
+        .air_temperature_c = 32,
+        .relative_humidity_percent = 40,
+        .pressure_hpa = 900,
+        .wind_speed_m_s = 2,
+        .solar_w_m2 = 800,
+    };
+    rccwbgt_output_v1 result;
+    if (rccwbgt_calculate_v1(RCCWBGT_MODEL_RCCD167L, &weather, &result) != RCCWBGT_OK) {
+        return 1;
+    }
+    printf("%.2f\n", result.wbgt_c);
+    return 0;
+}
+```
+
+[Source builds](docs/build.md) · [Contributing](CONTRIBUTING.md) ·
 [Release guide](docs/RELEASING.md)
 
 Licensed under Apache-2.0. [License](LICENSE) · [Citation](CITATION.cff)

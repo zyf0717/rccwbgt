@@ -50,7 +50,7 @@ print(result.wbgt_c)  # about 28.86 °C
 
 ### NumPy arrays
 
-Install the optional NumPy extra with `python -m pip install 'rccwbgt[numpy]'`.
+Install the optional NumPy extra with `pip install 'rccwbgt[numpy]'`.
 Pass every `Input` field by name as a real-valued scalar or a broadcastable array.
 
 ```python

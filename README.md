@@ -5,6 +5,11 @@ using RCCD167L, RCCD207, or RCC-NWS. One C11 kernel serves Python, R,
 JavaScript via WebAssembly, SwiftPM, and native C. The result includes
 psychrometric wet bulb, natural wet bulb, and globe temperatures in °C.
 
+Like [`lwbgt`](https://github.com/zyf0717/lwbgt), `rccwbgt` was built to make
+outdoor WBGT calculations reproducible across languages and to reduce the risk
+that implementation differences affect downstream analyses and decisions
+([Zheng et al., 2026](https://doi.org/10.31223/X50V5X)).
+
 ## Model and inputs
 
 The examples use the default model, `RCCD167L`. To select `RCCD207` or

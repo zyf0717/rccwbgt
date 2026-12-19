@@ -45,10 +45,21 @@ the Python and R packages to the GitHub release.
 
 ## crates.io
 
-CI builds and tests the Rust crate on Linux, macOS, and Windows. Publication
-is manual. From a clean checkout of the release tag, inspect the package with
-`cargo package --locked --list` and run `cargo publish --locked --dry-run`.
-To publish the release, authenticate with crates.io and run `cargo publish --locked`.
+The same annotated tag starts [crates.io release](../.github/workflows/crates-io-release.yml).
+The workflow checks the tag and version, packages the crate, and runs its
+tests. Approve `crates-io` under **Review deployments**. The job checks the
+archive checksum and publishes with a short-lived crates.io token obtained
+through OIDC. It then checks the registry checksum and runs the station
+tests in a fresh Cargo project.
+
+The GitHub `crates-io` environment accepts only `v*` tags and requires approval
+from `zyf0717`. The crates.io Trusted Publisher for `rccwbgt` uses repository
+`zyf0717/rccwbgt`, workflow `crates-io-release.yml`, and environment `crates-io`.
+
+For a manual run, select a release tag containing the workflow. Leave
+`publish` unchecked for validation only. Check it to request approval again.
+If the version already exists, the job skips publication and verifies the
+existing crate.
 
 ## npm
 

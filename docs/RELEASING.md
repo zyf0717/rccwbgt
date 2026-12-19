@@ -23,10 +23,10 @@ Trusted Publishing uses OIDC.
 To test the release build on all platforms, run **Release** manually from the
 Actions tab. Manual runs build and test the distributions.
 
-Set the same version in the native, Python, R, and npm package metadata and
-run `python3 scripts/check_versions.py`. After merging and passing CI,
-push the single annotated release tag from `main`. SwiftPM uses this tag
-as its package version.
+Set the same version in the native, Python, R, npm, and Cargo package metadata.
+Run `cargo check` to refresh `Cargo.lock`, then `python3 scripts/check_versions.py`.
+After merging and passing CI, push the single annotated release tag from
+`main`. SwiftPM uses this tag as its package version.
 
 ```sh
 version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
@@ -42,6 +42,13 @@ with the CI artifacts, and installs and tests the downloaded Linux wheel.
 Once that check passes, select **Review deployments** in the workflow run and
 approve `pypi`. The workflow publishes the same artifacts to PyPI and attaches
 the Python and R packages to the GitHub release.
+
+## crates.io
+
+CI builds and tests the Rust crate on Linux, macOS, and Windows. Publication
+is manual. From a clean checkout of the release tag, inspect the package with
+`cargo package --locked --list` and run `cargo publish --locked --dry-run`.
+To publish the release, authenticate with crates.io and run `cargo publish --locked`.
 
 ## npm
 
@@ -85,7 +92,7 @@ submission normally reports a `New submission` NOTE. Review any other
 diagnostics and explain outstanding notes on the submission form.
 
 ```sh
-R CMD check --as-cran rccwbgt_0.1.1.tar.gz
+R CMD check --as-cran rccwbgt_0.2.0.tar.gz
 ```
 
 The maintainer uploads the source archive through the CRAN submission form

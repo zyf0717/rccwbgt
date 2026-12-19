@@ -6,8 +6,8 @@
 
 `rccwbgt` estimates outdoor wet-bulb globe temperature (WBGT) from weather
 station observations using RCCD167L, RCCD207, or RCC-NWS. One C11 kernel with a
-versioned ABI serves native C, Python, R, JavaScript through WebAssembly, and
-SwiftPM.
+versioned ABI serves native C, Python, R, JavaScript through WebAssembly,
+Rust, and SwiftPM.
 
 Like [`lwbgt`](https://github.com/zyf0717/lwbgt), `rccwbgt` was built to make
 outdoor WBGT calculations reproducible across languages and to reduce the risk
@@ -35,7 +35,7 @@ a structured array. [Python NumPy benchmark](docs/benchmarks.md)
 
 Python, R, and JavaScript default to `RCCD167L`. Select `RCCD207` or `RCC-NWS`
 with the `model` argument in Python and R or the second argument in JavaScript.
-In C and Swift, pass the corresponding model constant as the first argument.
+In C, Swift, and Rust, pass the model as the first argument.
 [Model and input contract](docs/model.md)
 
 ## Python
@@ -154,6 +154,36 @@ console.log(status, wbgt_c);
 The ES module embeds WebAssembly and includes TypeScript declarations.
 [JavaScript API](js/README.md)
 
+## Rust
+
+Add a local checkout to your Cargo project. A C11 compiler is required to
+build the bundled kernel.
+
+```sh
+cargo add rccwbgt --path /path/to/rccwbgt
+```
+
+```rust
+use rccwbgt::{Input, Model, Status, calculate};
+
+let weather = Input {
+    timestamp_utc_s: 1710914400.0,
+    latitude_deg_north: 12.9716,
+    longitude_deg_east: 77.5946,
+    air_temperature_c: 32.0,
+    relative_humidity_percent: 40.0,
+    pressure_hpa: 900.0,
+    wind_speed_m_s: 2.0,
+    solar_w_m2: 800.0,
+};
+let result = calculate(Model::Rccd167L, &weather);
+assert_eq!(result.status, Status::OK);
+println!("{}", result.wbgt_c);
+```
+
+`calculate_batch(model, &inputs)` takes a slice of observations and returns
+a `Vec<Output>` in input order. [Rust batch example](docs/rust.md)
+
 ## SwiftPM
 
 Add the `CRCCWBGT` product to your target in `Package.swift`.
@@ -165,7 +195,7 @@ import PackageDescription
 let package = Package(
     name: "WeatherService",
     dependencies: [
-        .package(url: "https://github.com/zyf0717/rccwbgt.git", from: "0.1.1"),
+        .package(url: "https://github.com/zyf0717/rccwbgt.git", from: "0.2.0"),
     ],
     targets: [
         .executableTarget(
@@ -212,7 +242,7 @@ cmake --install build/native --config Release --prefix build/install
 ```
 
 Set `CMAKE_PREFIX_PATH` to the install prefix when configuring your consumer.
-Use `find_package(rccwbgt 0.1 CONFIG REQUIRED)` and link your target to
+Use `find_package(rccwbgt 0.2 CONFIG REQUIRED)` and link your target to
 `rccwbgt::static` or `rccwbgt::shared`.
 
 ```c

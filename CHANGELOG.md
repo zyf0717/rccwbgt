@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+
+- Add a Rust crate with safe scalar and batch functions for all three models.
+  Cargo compiles the shared C11 kernel from the bundled sources.
+- Add the optional Python NumPy batch API for broadcastable observation
+  columns and structured results.
+
 ## 0.1.1
 
 - Verify the psychrometric wet-bulb temperature in all three models against

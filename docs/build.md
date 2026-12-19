@@ -12,7 +12,7 @@ python -m pip install .
 
 ```sh
 python scripts/build_r.py build/r
-R CMD INSTALL build/r/rccwbgt_0.1.1.tar.gz
+R CMD INSTALL build/r/rccwbgt_0.2.0.tar.gz
 ```
 
 ## JavaScript and TypeScript
@@ -25,6 +25,16 @@ npm pack
 ```
 
 Install the resulting `rccwbgt-*.tgz` in your project with `npm install`.
+
+## Rust
+
+Use a Rust 2024 toolchain and a C11 compiler for the target platform.
+From a consuming Cargo project, add the checkout with
+`cargo add rccwbgt --path /path/to/rccwbgt`. Cargo compiles the bundled
+kernel and links it statically. [Rust example](rust.md)
+
+Run `cargo test --locked --release` in this repository to check the station
+fixtures and the example.
 
 ## SwiftPM
 
@@ -46,7 +56,7 @@ cmake --install build/native --config Release --prefix build/install
 ```
 
 Include `rccwbgt.h` and link `rccwbgt::static` or `rccwbgt::shared` after
-`find_package(rccwbgt 0.1 CONFIG REQUIRED)`. The install also supplies
+`find_package(rccwbgt 0.2 CONFIG REQUIRED)`. The install also supplies
 `pkg-config` metadata. Pass the model as the first argument in C.
 
 ```c

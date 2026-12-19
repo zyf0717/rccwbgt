@@ -36,6 +36,8 @@ packaging changes, build and test the affected package.
 - Pack and install the JavaScript tarball in a clean consumer, then run
   `node js/tests/installed.mjs <consumer-directory>` with Chromium installed
   through Playwright. [JavaScript CI steps](.github/workflows/wasm.yml)
+- For Rust, run `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`
+  and `cargo test --locked --release`. Check the crate with `cargo package --locked`.
 - Run `swift test --package-path tests/swift -c release` for SwiftPM changes.
 
 GitHub Actions checks pull requests and pushes to `main`.

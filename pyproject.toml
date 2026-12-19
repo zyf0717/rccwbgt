@@ -4,7 +4,7 @@ build-backend = "scikit_build_core.build"
 
 [project]
 name = "rccwbgt"
-version = "0.1.1"
+version = "0.2.0"
 description = "RCC outdoor wet bulb globe temperature from station observations"
 keywords = [
     "wbgt",

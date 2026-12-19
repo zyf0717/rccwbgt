@@ -24,11 +24,15 @@ def header_version(path):
 
 def main():
     version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+    crate = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["package"]
+    crates = tomllib.loads((ROOT / "Cargo.lock").read_text(encoding="utf-8"))["package"]
     package = json.loads((ROOT / "js/package.json").read_text(encoding="utf-8"))
     lock = json.loads((ROOT / "js/package-lock.json").read_text(encoding="utf-8"))
     versions = {
         "CMakeLists.txt": match("CMakeLists.txt", r"^project\(rccwbgt VERSION (\S+)"),
         "include/rccwbgt.h": header_version("include/rccwbgt.h"),
+        "Cargo.toml": crate["version"],
+        "Cargo.lock": next(p["version"] for p in crates if p["name"] == crate["name"]),
         "python/rccwbgt/__init__.py": match("python/rccwbgt/__init__.py", r'^__version__ = "([^"]+)"$'),
         "r/DESCRIPTION": match("r/DESCRIPTION", r"^Version: (\S+)$"),
         "r/src/rccwbgt.h": header_version("r/src/rccwbgt.h"),

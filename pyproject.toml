@@ -27,6 +27,9 @@ requires-python = ">=3.10"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 
+[project.optional-dependencies]
+numpy = ["numpy>=1.21.3"]
+
 [project.urls]
 Source = "https://github.com/zyf0717/rccwbgt"
 

@@ -1,0 +1,25 @@
+[package]
+name = "rccwbgt"
+version = "0.2.0"
+edition = "2024"
+description = "Outdoor wet-bulb globe temperature (WBGT) from weather station observations using RCCD167L, RCCD207 and RCC-NWS"
+license = "Apache-2.0"
+repository = "https://github.com/zyf0717/rccwbgt"
+readme = "docs/rust.md"
+keywords = ["wbgt", "heat-stress", "meteorology", "wet-bulb", "thermal-comfort"]
+categories = ["science"]
+links = "rccwbgt"
+include = [
+    "/LICENSE",
+    "/docs/rust.md",
+    "/build.rs",
+    "/include/rccwbgt.h",
+    "/src/lib.rs",
+    "/src/model.h",
+    "/src/rccwbgt.c",
+    "/tests/stations.rs",
+    "/tests/station.csv",
+]
+
+[build-dependencies]
+cc = "1"

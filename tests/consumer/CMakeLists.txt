@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 project(consumer LANGUAGES C)
-find_package(rccwbgt 0.1 CONFIG REQUIRED)
+find_package(rccwbgt 0.2 CONFIG REQUIRED)
 enable_testing()
 foreach(kind static shared)
     add_executable(consumer_${kind} main.c)
